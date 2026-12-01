@@ -74,7 +74,9 @@ Compared with the two cartridges:
   its knees); a sound effect is no longer lost while the music driver is busy.
 * On both cartridges: the player gets less hung up on walls (door frames,
   steps): a blocked move is tried along X only and Y only, as the PC's
-  "stairstep" does.
+  "stairstep" does; a monster that has lost its target by the time it
+  attacks is skipped properly (the next queued attack was read one word off
+  and ran as code: a hang).
 * On the original cartridge: impassible windows and fences block the player
   from both sides; every monster of a level is created (the original had 100
   slots, its own levels need up to 162); a Cyberdemon killed outside E2M8 no

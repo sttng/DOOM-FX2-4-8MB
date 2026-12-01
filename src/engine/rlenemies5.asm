@@ -54,7 +54,7 @@ _RLEA2000:
 ;	to	r0
 	ldw (r0)
 	moves !rTObj,r0
-	beq _RLEA2000	; NO!  CAN'T ATTACK!
+	beq _RLEA8200	; NO!  CAN'T ATTACK!  (this port: skip its attack code too)
 	inc !rEnemyAttacks
 ;
 ;	>>>   CALL ENEMY ATTACK ROUTINE   <<<

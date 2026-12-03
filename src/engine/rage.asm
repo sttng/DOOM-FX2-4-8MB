@@ -231,8 +231,10 @@ RAGE7800:
 	beq RAGE7850
 	asl a	; Level Valid?
 	tax
-	lda.l EMNUMVERTEXESTable,x
-	beq RAGE7500	; NO!  SKIP IT!
+	rep #$20		; mode 'A!'
+	lda.l EMNUMVERTEXESTable,x	; (this port: the whole count; its low byte
+	sep #$20		; mode 'a!'
+	beq RAGE7500	; NO!  SKIP IT!  skipped DOOM-FX's E4M3, 768 vertexes)
 RAGE7850:
 	lda.w Level	; (this port) the level just finished, for the score page
 	sta.w ScoreLevelDone

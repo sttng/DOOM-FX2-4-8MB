@@ -91,7 +91,8 @@ make wadsfx    WAD=DOOM.WAD [FULL=1]                            # make fx3sfx
   WAD's MUS scores into song modules for the SPC700 driver (*Song format*),
   played with the cartridge's instruments and arranged by the rules of the
   cartridge's own conversions (instrument per GM program, voice priorities,
-  an echo of the lead part, repeats as pattern calls). A song must fit sound
+  an echo of the lead part, repeats as pattern calls), with every note's
+  velocity, drum hits included. A song must fit sound
   RAM; one that does not is simplified step by step (stand-in instruments,
   no echo, no guitar layer, no velocity detail, coarser or no pitch bends, fewer
   chord voices), and otherwise keeps the cartridge's song. Every ROM uses

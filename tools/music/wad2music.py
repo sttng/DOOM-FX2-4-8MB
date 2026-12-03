@@ -20,6 +20,8 @@ whose rules were learnt by lining up its 23 songs with DOOM.WAD:
     a lower one, the echo the lowest (the driver shares its 8 voices by priority);
   * level = LEVEL0 (2000 RMS, the FX3 songs' average) * (volume/127) * (velocity/127),
     through each instrument's measured loudness (LOUDNESS); pan from the MUS pan;
+    drum hits keep their velocity too (FX3 kept it only in some songs: its title's
+    fading hits, E1M7, E2M8, E3M2);
   * the distortion guitar's higher notes doubled on $33 an octave up (FX3's guitar sound);
   * an echo of the lead part, 7 steps late, quieter and on the other side, as
     FX3 adds with its spare voices;
@@ -397,7 +399,7 @@ def arrange(m, loop=True, echo=True, velocity=True, max_chord=None, subst=None, 
                 ev.append(('volume', vol)); cur['vol'] = vol
             if pan != cur['pan']:
                 ev.append(('pan', pan & 0xFF)); cur['pan'] = pan
-            if velocity and l.chan != 15:                # (drums: no velocity, as FX3)
+            if velocity:                                # (drums too: the score's fades and accents)
                 vb = velocity_byte(vel, cur['vel'])
                 if vb != cur['vel']:
                     ev.append(('velocity', vb)); cur['vel'] = vb

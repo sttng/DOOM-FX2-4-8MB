@@ -41,6 +41,10 @@ def probe():
         shutil.copy(os.path.join(ROOT, 'doom.asm'), tmp)
         shutil.copytree(os.path.join(ROOT, 'src'), os.path.join(tmp, 'src'))
         os.symlink(os.path.join(ROOT, 'data'), os.path.join(tmp, 'data'))
+        gen = os.path.join(ROOT, 'build', 'gen')    # (the assembled music driver, build/gen/MUSIC_D.C)
+        if os.path.isdir(gen):
+            os.makedirs(os.path.join(tmp, 'build'))
+            os.symlink(os.path.realpath(gen), os.path.join(tmp, 'build', 'gen'))
         mac = os.path.join(tmp, 'src', 'macros.inc')
         t = open(mac).read()
         t = t.replace('\tassert (!__alignpc-(<o>))%<n> == 0, "GSU align pad out of date (tools/fixup.py)"',

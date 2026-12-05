@@ -14,14 +14,15 @@ Plutonia and the shareware DOOM from their WADs.
 > **No game data is included.** The build makes it from your own FX3
 > *The Ultimate DOOM* cartridge dump and your WADs. The repository only holds
 > retouched menu art (`tools/menus/`), the shareware title picture
-> (`tools/title/`) and reworked skies (`tools/skies/`).
+> (`tools/title/`), reworked skies (`tools/skies/`) and the cartridge's
+> music driver as source (`src/spc700/`).
 
 ## Building a ROM
 
 You need:
 
 - [`asar` 1.91](https://github.com/RPGHacker/asar)
-- Python 3.8+ with Pillow, numpy and scipy
+- Python 3.8+ with Pillow, numpy, scipy and scikit-learn
 - [ZokumBSP](https://github.com/zokum-no/zokumbsp) (commit `22af6de`) on the
   PATH, or `ZOKUMBSP=<path>`
 - your FX3 cartridge dump `THE ULTIMATE DOOM.sfc`, The Ultimate DOOM's
@@ -54,8 +55,8 @@ behind these targets, and how to convert or restore single parts, are in
   sprites, title and menus from `DOOM.WAD`.
 * **The Spectre** as a dark see-through shadow.
 * **The Ultimate DOOM cartridge's** controls (circle strafing, walking,
-  quicker turning), title menu (New Game / Load Game), screen melt and
-  rumble (LRG rumble controller; not yet tried on a real controller), and
+  quicker turning), title menu (New Game / Load Game) with its sounds,
+  screen melt and rumble (LRG rumble controller), and
   its cheats, entered in the pause menu (*Cheats*).
 * **Save games:** three slots in battery-backed RAM.
 * **As on the PC:** falling, Nightmare (respawning, fast monsters, double
@@ -76,7 +77,14 @@ Compared with the two cartridges:
   steps): a blocked move is tried along X only and Y only, as the PC's
   "stairstep" does; a monster that has lost its target by the time it
   attacks is skipped properly (the next queued attack was read one word off
-  and ran as code: a hang).
+  and ran as code: a hang); a wall whose first corner is exactly level with
+  the viewer on the left is drawn at its distance, and a fireball, rocket
+  or plasma shot at a target exactly due west rises or falls at the right
+  rate (at exactly 180° the secant table was read far past its end); the
+  music keeps its tempo while streamed sounds load, and a fight's sounds
+  start without waiting for the music driver (it made one song step and
+  ran one queued command per pass of its loop, however many timer ticks had
+  gone by and commands were waiting).
 * On the original cartridge: impassible windows and fences block the player
   from both sides; every monster of a level is created (the original had 100
   slots, its own levels need up to 162); a Cyberdemon killed outside E2M8 no
@@ -173,7 +181,8 @@ The frame rate is capped at 20 fps.
 
 ```
 doom.asm            master file
-src/                engine (the original modules and this port's), headers, macros
+src/                engine (the original modules and this port's), headers, macros,
+                    the music driver (SPC700)
 tools/              build, conversion and test tools
 docs/TECHNICAL.md   conversions, memory map, save format, song format, tools
 ```
@@ -187,8 +196,11 @@ marked `this port` in the source.
 Reality Engine and DOOM-FX source © Randal Linden, GPL v3 (the files in
 `tools/doomfx-src/` are unchanged copies from it, with its `LICENSE`); DOOM ©
 id Software (`RandomTable.bin` is DOOM's `rndtable`, GPL in the DOOM source
-release). The Ultimate DOOM SNES content belongs to its owners and is only
-read from your cartridge. The rumble protocol is Limited Run Games'
+release). The Ultimate DOOM SNES content belongs to its owners and is read
+from your cartridge; the music driver (`src/spc700/driver.asm`) is taken
+apart from it: Sculptured Software's driver in Randy Linden's build for DOOM
+(the 1995 cartridge stamps it `SNDDRVR`, `DOOM`, `RANDYL`). The rumble
+protocol is Limited Run Games'
 (`snes-rumble`, Randal Linden's *Super NES Rumble Controller Support*); the
 effect waves are the FX3 cartridge's. Conversion tools, asar port and
 extensions: this project, GPL v3.

@@ -2,7 +2,7 @@
 
 Details behind the [README](../README.md): how the data is converted, the
 DOOM II and shareware sets, the renderer's speed-ups, the memory map, save
-games, the music format and the tools.
+games, the music driver and song format and the tools.
 
 ## Converting from a WAD
 
@@ -15,6 +15,14 @@ palette and texture signatures from your `DOOM.WAD` (`tools/rules.py
 install`, giving `data/*.json`). `make data LEARN=1` learns them from your
 cartridge again instead, and `rules.py check` compares the result with
 `tools/rules/`.
+
+`make data` and the game targets give the same data set and ROM every time
+on one machine: no step depends on Python's hash seed or on the number of
+CPU threads (`wad2gfx.py` runs numpy's BLAS and scikit-learn's k-means on
+one thread). Between CPU families the DOOM II, TNT and Plutonia ROMs can
+differ: their wall codebooks (`wallvq.py`) come from floating-point matrix
+products, which the BLAS rounds differently with the CPU's vector
+instructions.
 
 ```sh
 make wadlevels WAD=DOOM.WAD [MAPS="E1M6 E3M5"]                 # make fx3levels
@@ -92,14 +100,18 @@ make wadsfx    WAD=DOOM.WAD [FULL=1]                            # make fx3sfx
   played with the cartridge's instruments and arranged by the rules of the
   cartridge's own conversions (instrument per GM program, voice priorities,
   an echo of the lead part, repeats as pattern calls), with every note's
-  velocity, drum hits included. A song must fit sound
+  velocity, drum hits included. Every track ends with a rest: at its loop
+  the driver frees the track's voices without a release, so a note still
+  on there sounded on at its sustain level. A song must fit sound
   RAM; one that does not is simplified step by step (stand-in instruments,
   no echo, no guitar layer, no velocity detail, coarser or no pitch bends, fewer
   chord voices), and otherwise keeps the cartridge's song. Every ROM uses
   its WAD's music (`make wadmusic WAD=...` on each data set;
   DOOM-FX from the Ultimate DOOM `DOOM.WAD`, whose Episode 4 uses Episode 1-3
   songs as on the PC). Kept from the cartridge because they do not fit sound
-  RAM: DOOM II `D_DDTBLU`, `D_DDTBL2`, `D_DDTBL3`; TNT `D_THEDA2`. The music
+  RAM: DOOM II `D_DDTBLU`, `D_DDTBL2`, `D_DDTBL3`; TNT `D_THEDA2`. The
+  title song's tracks stay under the priority of the title menus' sounds
+  (*Title menu sounds*). The music
   is split into pieces of at most 32 KB that may go anywhere in window A
   (`musicpage.py`), so these songs (240-480 KB) need no room in one piece.
   `rlsong.py` reads the songs (`list`, `dump`, `midi`, `compare`),
@@ -322,9 +334,80 @@ can log every ROM read against the map's rules (`ACCESSMAP`).
   MAP", shown when the game goes on. The FX3 cartridge checks the sequences
   while playing.
 
+## Title menu sounds
+
+* **Effects:** the FX3 cartridge's: `swtchn` when the menu opens and for
+  accept and back, `itemup` when the skull moves, `noway` for a save slot
+  that cannot be loaded (the cartridge: a wrong access code). `title.asm`
+  `TTLMenuSound` sends `DCOM_START_EFFECT`; the three effects are in the
+  common module, in sound RAM with the driver. None with *Sounds* off. The
+  pause menu has none, on the cartridge either: the driver is faded out
+  while it shows.
+* **Against the title's song:** an effect takes a voice from a song note of
+  the same or a lower priority, and a song note takes its voice back the
+  same way (`noway` 155, `swtchn` and `itemup` 160, halved when the effect's
+  note ends). `wad2music.py` keeps the title song's tracks at 152 or less
+  (`PRI_TITLE`; a level song's lead tracks have 200), so a menu sound plays
+  to its end and the song's notes on that voice are skipped meanwhile.
+
+## Rumble
+
+* **Protocol** (`src/include/rumble.inc`): the LRG rumble controller takes
+  16 bits on port 1's IO bit (`WRIO` bit 6), each clocked by a read of
+  `$4016`: `%01110010`, then the two motors' strengths. The effects and
+  their waves are the FX3 cartridge's.
+* **Send** (`src/engine/rumble.asm`, `rumble_send`): the FX3 cartridge reads
+  the joypads itself (latch, 16 bits, one more) and sends the 16 bits right
+  behind, 0.3 ms from the latch to the last bit. Here the buttons come from
+  the automatic read, so the send starts with such a read of its own (latch,
+  16 clocks at the automatic read's pace, one more): the controller sees
+  what the cartridge gives it. Sent alone, 4 to 6 ms after the automatic
+  read's latch, the 16 bits did nothing on an LRG controller.
+* **When:** every frame: in a level from the top IRQ (the effects' waves
+  mixed, `RumbleFrame`), elsewhere from the NMI (motors off); not with a
+  mouse in port 2.
+
+## Music driver
+
+* **Source** (`src/spc700/driver.asm`): Sculptured's SPC700 driver of the
+  cartridge, taken apart into source, with every address inside it a
+  label. Both cartridges hold the same driver, byte for byte; the 1995 one
+  has a stamp behind the boot code that loads it: `SNDDRVR`, `01 03`,
+  `DOOM`, `RANDYL` (Randy Linden's build for DOOM).
+  `tools/music/drvasm.py` assembles it with asar and packs it
+  (`build/gen/MUSIC_D.C`, the driver the ROM holds). `!ORIGINAL = 1`
+  assembles the cartridge's driver byte for byte (`drvasm.py --check`
+  compares it with the data set's `MUSIC_D.C`, which the build no longer
+  uses). The driver is loaded at `$0700` and ends at `$1EDF`: the modules
+  load from `$1EE0`, so it has no room left. The save games' build id
+  does not cover it (`src/spc700/`).
+* **This port's changes** (marked `this port` there): the driver's main
+  loop made one song step, ran one queued command and made one voice update
+  per pass. A pass takes most of a 20 ms timer tick as it is (the voice
+  update 13 ms, a song step 2 or more, the volume ramp 1) and waits in the
+  turbo loop while a streamed sound's block comes in (2.4 ms each). Every
+  pass longer than a tick lost the other ticks: the music slowed down while
+  sounds loaded, by 1 to 2% over a fight and by a tenth in its worst
+  second. And a queued command waited a pass for each one ahead of it: a
+  fight's sound commands (four for a streamed sound) piled up to 18 of the
+  queue's 32 places. The loop now counts the ticks and makes a song step
+  for each, and runs all the queued commands. A step that starts or ends a
+  note is followed by a voice update before the next step, as in the
+  driver's own order (the update frees the ended note's voice and keys the
+  new note on), tick or no tick. The ticks are read again before a voice
+  update, so a tick never has its voice update before its step: the two
+  timers tick together, and the driver's loop, reading one after the other,
+  keyed a step's notes on a tick late about a dozen times a minute. A
+  song's first step is made at once and the ticks that go by during it are
+  dropped (the driver's loop made one step for them all); so are the ticks
+  from while no song runs, and further ones once 8 are owed. The voice
+  update still runs once per pass, less often under load. The new code
+  takes the place of the old tick code and of a leftover piece of source
+  text in the driver image (`$1E90`).
+
 ## Song format
 
-The SPC700 driver (`MUSIC_D.C`, APU `$0700`–`$1EDF`) loads one module per
+The SPC700 driver (`src/spc700/driver.asm`, APU `$0700`–`$1EDF`) loads one module per
 song: song data and BRR samples from `$6517`, plus driver table entries
 (sample addresses `$1F00`, instruments `$2156`, envelopes `$221C`, song
 pointer `$25C4`). A song is a track count and a pointer per track. Timer 1
@@ -363,7 +446,10 @@ Notes are MIDI note numbers. The cartridge's songs step about once every
 doom.asm            master file: mapper, settings, module list
 src/macros.inc      asar replacements for xa/xl features, project macros
 src/layout.inc      section placement (generated)
+build/gen/          generated by tools/build.sh: MUSIC_D.C (the music driver, packed: music/drvasm.py)
 src/include/        the original headers + levels.inc, savegame.inc, rumble.inc
+src/spc700/         the sound CPU: driver.asm, the cartridge's music driver as source
+                    with this port's changes
 src/engine/         the original modules + savegame.asm, cheats.asm, rumble.asm, order.asm;
                     startscreen.asm replaces legal.asm, exmy.asm the e1my/e2my/
                     e3my.asm level modules
@@ -387,7 +473,7 @@ Every script's header has the details and its usage.
 
 | Build (`make`, `tools/build.sh`) | |
 |---|---|
-| `build.sh` | the build: layout, cached values, build id, graphics check, asar, ROM check |
+| `build.sh` | the build: music driver, layout, cached values, build id, graphics check, asar, ROM check |
 | `layout.py` | the "linker": places the ROM sections in windows A and B (`regions.json`, `sections.json`), writes `src/layout.inc` |
 | `fixup.py` | refreshes the cached alignment pads, constants and `ds` sizes the asserts guard |
 | `gfxlimits.py` | checks walls and sprites against the engine's limits; holds the wall/sprite bank lists |
@@ -444,6 +530,7 @@ Every script's header has the details and its usage.
 | `mus.py` | reads DOOM's MUS lumps |
 | `rlsong.py` | reads the songs: `list`, `dump`, `midi`, `compare` with the WAD's MUS |
 | `spcrender.py`, `spcrender/` | renders songs to WAV through the SPC700 driver (libgme's SPC emulator) |
+| `drvasm.py` | assembles the music driver `src/spc700/driver.asm` and packs it (`build/gen/MUSIC_D.C`); `--check`: without this port's changes it is the cartridge's driver |
 | `disspc700.py` | SPC700 disassembler (the music driver) |
 
 | Legacy (`tools/legacy/`, not used by the build) | |

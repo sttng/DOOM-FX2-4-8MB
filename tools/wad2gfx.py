@@ -59,6 +59,11 @@ import argparse, collections, heapq, json, os, shutil, struct, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+# One thread for numpy's BLAS and scikit-learn's OpenMP (set before they load): the k-means of the
+# wall codebooks (wallvq.py) rounds differently with the number of threads, so the walls would depend
+# on the machine's cores and, above two threads, differ from run to run
+for _k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS'):
+    os.environ[_k] = '1'
 import numpy as np                                                   # noqa: E402
 import fx3_gfx as G                                                  # noqa: E402
 from wad import WAD                                                  # noqa: E402
@@ -616,7 +621,7 @@ def pack(walls, images, rgb, lossless=False, banks=None):
         b, off = SKY_AT[i]
         pk.place_fixed(b, off, bytes(int(p) for x in range(walls[i].w) for p in walls[i].a[::-1, x]))
     at = {}
-    for e in sorted({enc[rep[k]] for k in cols}, key=len, reverse=True):
+    for e in sorted({enc[rep[k]] for k in cols}, key=lambda e: (-len(e), e)):  # (a full order: the same placement every run)
         at[e] = pk.place(e)
     wptr = {k: (at[enc[rep[k]]][0], 0x8000 + at[enc[rep[k]]][1]) for k in cols}
     for b in BANKS:                                  # walls end here: the guard before the sprites
@@ -1093,7 +1098,7 @@ def place2(walls, vh, images, banks):
             if col not in enc:
                 enc[col] = encode_wall_strip(list(col)[::-1])
     at = {}
-    for e in sorted(set(enc.values()), key=len, reverse=True):
+    for e in sorted(set(enc.values()), key=lambda e: (-len(e), e)):  # (a full order: the same placement every run)
         at[e] = pk.place(e, fit='best')
     wptr = {}
     for wi in range(NRAW, len(walls)):

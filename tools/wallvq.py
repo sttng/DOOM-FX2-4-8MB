@@ -17,7 +17,10 @@ column).  A codebook is 8 planes of 256 bytes, plane p = 4 * column + row
 every entry.  Texel (stored column sc, row r from the bottom):
     codebook + 1024 * (sc & 1) + 256 * (r & 3) + index[(sc >> 1) * rowbytes + (r >> 2)]
 
-used by wad2gfx.py --vq (map_walls_vq, place3, wall_header3, read_rldata).
+used by wad2gfx.py --vq (map_walls_vq, place3, wall_header3, read_rldata), which
+runs the numeric libraries on one thread: scikit-learn's k-means adds its threads'
+sums in the order they finish, so with more threads the clusters depend on their
+number and, above two, differ from run to run.
 """
 import numpy as np
 

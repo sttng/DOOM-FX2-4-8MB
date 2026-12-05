@@ -26,7 +26,12 @@ whose rules were learnt by lining up its 23 songs with DOOM.WAD:
   * an echo of the lead part, 7 steps late, quieter and on the other side, as
     FX3 adds with its spare voices;
   * pitch bends as pitch slides; repeats stored once and played with the driver's
-    pattern calls.
+    pattern calls;
+  * the title song's tracks stay under the title menus' sound effects (PRI_TITLE): a
+    menu's sound takes a voice from the song and keeps it to its end;
+  * every track ends with a rest: a note lasting to the song's end is cut a step short.
+    At its loop the driver frees the track's voices without a release (Sub_1CE1), so a
+    note still on there kept sounding at its sustain level until the voice was taken.
 Instrument data (samples, records, curves) come from the cartridge songs of the
 data set (RLMUSIC.fx3 when the data set has it, else RLDATA/MUSIC).
 
@@ -50,6 +55,8 @@ SFX_VOICES = 0xF8           # voices sound effects may take (FX3: voices 3-7)
 ECHO_DELAY, ECHO_LEVEL, ECHO_DETUNE = 7, 0.35, -6     # (detune: DSP pitch units, about 2 cents at C4)
 LAYER_FROM, LAYER_INS, LAYER_NOTE, LAYER_LEVEL, LAYER_DETUNE = 0x2C, 0x33, 55, 0.6, -4
 PRI_LAYER = 75
+PRI_TITLE = 152             # the title song's highest: under the menus' sound effects (noway 155, swtchn, itemup 160);
+                            # halved at a note's end (76) still over PRI_LAYER, as PRI_LEAD's 100
 MAX_TRACKS = 18             # the driver's track tables hold 20, shared with sound effects; FX3 uses <= 18
 RELEASE_STEPS = 4            # a voice counted busy this long after its note (the release)
 LEGATO_STEPS, LEGATO_PART = 2, 0.3   # overlap of a note with the one before it that is cut
@@ -281,9 +288,9 @@ def melodic_volume(ins, chvol):
 
 
 def arrange(m, loop=True, echo=True, velocity=True, max_chord=None, subst=None, bend=True, layers=True,
-            split_drums=True):
+            split_drums=True, top=None):
     """MUS -> (tracks [event lists], instruments, notes per instrument); SUBST:
-    {instrument: stand-in}"""
+    {instrument: stand-in}; TOP: the highest priority a track gets"""
     subst = subst or {}
     uses = collections.Counter()
     lanes = []
@@ -376,6 +383,9 @@ def arrange(m, loop=True, echo=True, velocity=True, max_chord=None, subst=None, 
                     ec.notes.append((s + ECHO_DELAY, min(e + ECHO_DELAY, length), note, ins,
                                      max(1, int(round(vol * ECHO_LEVEL))), vel, -pan if pan else 25, bd))
             lanes.append(ec)
+    if top:                                         # (the tracks in the same order, none over TOP)
+        for l in lanes:
+            l.pri = min(l.pri, top)
     voices = assign_voices(lanes, length)
     tracks = []; instruments = set()
     for k, l in enumerate(lanes):
@@ -391,6 +401,10 @@ def arrange(m, loop=True, echo=True, velocity=True, max_chord=None, subst=None, 
         instruments.add(cur['ins'])
         t = 0
         for s, e, note, ins, vol, vel, pan, (b0, bch) in l.notes:
+            if e >= length:                             # the track's last step a rest: at the loop (or end) the
+                e = length - 1                          # driver frees the track's voices without a release, so a
+                if e <= s:                              # note still on there sounded on at its sustain level
+                    continue
             if s > t:
                 ev.append(('rest', s - t)); t = s
             if ins != cur['ins']:
@@ -459,16 +473,16 @@ def velocity_byte(vel, cur):
 musiclib.CMD['voice'] = 0xE5
 
 
-def build(lib, m, song_number, loop=True, limit=musiclib.SONG_END, log=None):
+def build(lib, m, song_number, loop=True, limit=musiclib.SONG_END, log=None, top=None):
     """the module for MUS M: (groups, end, tracks, what was changed to fit).  To fit in
     sound RAM, in turn (stages): stand-ins for instruments with few notes, no echo, no
     guitar layer, no velocity detail, coarse bends, stand-ins in the same role, no
-    bends, fewer chord notes."""
+    bends, fewer chord notes.  TOP: the highest priority a track gets."""
     opt = dict(echo=True, layers=True, velocity=True, max_chord=None, bend=1)
     subst = {}; done = []
 
     def make():
-        tracks, ins, uses = arrange(m, loop=loop, subst=subst, **opt)
+        tracks, ins, uses = arrange(m, loop=loop, subst=subst, top=top, **opt)
         tracks = musiclib.compress(tracks)
         try:
             groups, end = lib.module(ins, song_number, lambda base: musiclib.assemble(tracks, base))
@@ -592,7 +606,8 @@ def cmd_convert(a):
             relink.setdefault(lump, []).append(what)
     modules = []; at = []; built = []
     for key, lump, mod, num, loop, what in jobs:
-        groups, end, tracks, done = build(lib, mus.Mus(lumps[lump]), num, loop=loop)
+        groups, end, tracks, done = build(lib, mus.Mus(lumps[lump]), num, loop=loop,
+                                          top=PRI_TITLE if what == 'title' else None)
         if 'TOO BIG' in done:
             print('%-14s %-8s does not fit in sound RAM (%d bytes over): kept the cartridge song' % (what, lump, end - musiclib.SONG_END))
             continue

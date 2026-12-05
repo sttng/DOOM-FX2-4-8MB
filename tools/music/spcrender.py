@@ -6,7 +6,7 @@ music driver (tools/music/spcrender/spcrender: blargg's snes_spc from libgme)
   spcrender.py SONG... --out DIR [--data DATA] [--seconds N]
 
 SONG is a number or a name from doommus.asm (e1m1, intro, ...), or 'all'.
-Sound RAM: the driver (MUSIC_D.C) at $0700, the common module (0) and the
+Sound RAM: the driver (src/spc700/driver.asm, assembled by drvasm.py) at $0700, the common module (0) and the
 song's module, as after the game's uploads; then DCOM_RUN (musicdrv.asm) and the
 commands of a level start (rllevels.asm): DCOM_ALLOCATION_MODE 1, DCOM_START_SONG,
 DCOM_FADEIN $1001.
@@ -16,7 +16,7 @@ import argparse, os, re, struct, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))  # (tools/: rlmusic, wad, snescomp)
-import rlmusic, rlsong, snescomp as sc      # noqa: E402
+import rlmusic, rlsong, drvasm              # noqa: E402
 
 RENDER = os.path.join(HERE, 'spcrender', 'spcrender')
 
@@ -32,7 +32,7 @@ def dcom(data):
 
 def ram_image(md, module):
     a = md.aram(0, module)
-    drv = sc.decompress(md.driver)[0]
+    drv = drvasm.image()                    # (as in the ROM)
     a[0x0700:0x0700 + len(drv)] = drv
     return bytes(a)
 

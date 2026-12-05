@@ -98,6 +98,10 @@ def measure(asar):
             txt = re.sub(r'(?m)^(\s*)check bankcross full', r'\1check bankcross off', txt)
             open(dst, 'w', encoding='latin1').write(txt)
         os.symlink(os.path.realpath(os.path.join(ROOT, 'data')), os.path.join(tmp, 'data'))
+        gen = os.path.join(ROOT, 'build', 'gen')    # (the assembled music driver, build/gen/MUSIC_D.C)
+        if os.path.isdir(gen):
+            os.makedirs(os.path.join(tmp, 'build'))
+            os.symlink(os.path.realpath(gen), os.path.join(tmp, 'build', 'gen'))
         out = subprocess.run([asar, '-I.', '--define', 'PRINT_LAYOUT=1', '--fix-checksum=off',
                               'doom.asm', os.path.join(tmp, '_measure.sfc')], cwd=tmp, capture_output=True, text=True)
     finally:

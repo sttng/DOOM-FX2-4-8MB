@@ -10,7 +10,10 @@ includeonce
 ;	the port's IO bit (WRIO bit 6), each clocked by a read of $4016:
 ;	%01110010, then the right (low frequency) and left (high frequency)
 ;	motor strengths, 4 bits each.  The effects and their strengths are
-;	those of the FX3 cartridge (DOOM SNES 2025).
+;	those of the FX3 cartridge (DOOM SNES 2025), and so is what the
+;	controller sees: the cartridge reads the joypads itself and sends the
+;	16 bits right behind its read, 0.3 ms from the latch to the last bit.
+;	The send (rumble.asm rumble_send) starts with such a read of its own.
 ;
 	MaxRumbles = 4	; effects playing at once
 	MaxRLRumbles = 4	; requests from the GSU per frame

@@ -27,8 +27,16 @@ _MusicBoot:
 ;
 ;	* * * * * * *       MUSIC DRIVER       * * * * * * *
 ;
+;	(this port) Assembled from src/spc700/driver.asm (tools/build.sh,
+;	tools/music/drvasm.py): the cartridge's driver as source, with this
+;	port's changes.  Its main loop steps the song once per timer tick and
+;	runs every queued command, not one of each per pass.  A pass longer than
+;	a tick (the turbo loop waiting for a streamed sound's blocks) lost the
+;	other ticks: the music slowed down while sounds were streamed, and
+;	their commands waited in the driver's queue.
+;
 _MusicDriver:
-	incbin "data/RLDATA/MUSIC/MUSIC_D.C"
+	incbin "build/gen/MUSIC_D.C"
 
 ;
 ;	* * * * * * *       MUSIC CHUNKINDEX       * * * * * * *

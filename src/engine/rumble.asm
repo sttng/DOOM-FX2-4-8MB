@@ -13,10 +13,10 @@
 ;	play at once, each a wave of motor strengths per frame (high nibble)
 ;	for the left and the right motor, summed and limited to 15.
 ;	In a level RumbleFrame (RAM code: the GSU may have the ROM) runs every
-;	frame from the top IRQ and sends the strengths after the joypad read;
-;	elsewhere the NMI sends "motors off" (RumbleOffL, ROM).  Off with the
-;	menu's Rumble switch (_RumbleOn), silent in the pause menu, stopped
-;	after each level.
+;	frame from the top IRQ and sends the strengths (rumble_send); elsewhere
+;	the NMI sends "motors off" (RumbleOffL, ROM).  Off with the menu's
+;	Rumble switch (_RumbleOn), silent in the pause menu, stopped after each
+;	level.
 
 	incsrc "src/include/rage.inc"
 	incsrc "src/include/snes.inc"
@@ -25,8 +25,11 @@
 ;
 ;	>>>   SEND .A (MOTOR STRENGTHS: RIGHT.4 LEFT.4)   <<<
 ;
-;	A joypad in port 1 and no mouse in port 2 (as FX3), after the joypad
-;	read.  mode 'AX' in and out, dbr 0; A, Y.
+;	A joypad in port 1 and no mouse in port 2 (as FX3).  The controller sees
+;	what the FX3 cartridge's joypad read gives it, in one go: the latch, the
+;	16 button bits' clocks (12 us apart, the automatic read's pace: the
+;	delay loop, in slow ROM or RAM) and one more, then the 16 bits.
+;	mode 'AX' in and out, dbr 0; A, X, Y.
 ;
 macro rumble_send()
 	tay
@@ -41,21 +44,39 @@ macro rumble_send()
 	and.w #$00FF
 	ora.w #($72<<8)	; Sentry %01110010, then the strengths
 	sta.w RumbleBits
-	ldy.w #16
+	sep #$30		; mode 'ax!'
+	lda.b #$01	; Latch: the controller's bits start over
+	sta.w $4016
+	nop
+	nop
+	stz.w $4016
+	nop
+	nop
+	ldy.b #16	; The button bits' clocks (the automatic read has the buttons)
 -
-	rep #$20		; mode 'A!'
-	asl.w RumbleBits	; Next bit (first the highest) -> C
-	sep #$20		; mode 'a!'
-	lda.b #$80	; (WRIO bit 7, port 2's IO bit, stays 1:
-	bcc +	;  it also latches the PPU counters)
-	lda.b #$C0	; Bit 6 = port 1's IO bit
-+
-	sta.w WRIO
-	lda.w $4016	; Clock it in
+	lda.w $4016
+	ldx.b #5
+--
+	dex
+	bne --
 	dey
 	bne -
-	lda.b #$FF
-	sta.w WRIO
+	lda.w $4016	; and the 17th (1: a controller)
+	rep #$20		; mode 'A!'
+	lda.w RumbleBits
+	ldy.b #16
+-
+	ldx.b #$80	; (WRIO bit 7, port 2's IO bit, stays 1:
+	asl a	;  it also latches the PPU counters)
+	bcc +	; Next bit (first the highest)
+	ldx.b #$C0	; Bit 6 = port 1's IO bit
++
+	stx.w WRIO
+	ldx.w $4016	; Clock it in
+	dey
+	bne -
+	ldx.b #$FF
+	stx.w WRIO
 +++
 	rep #$30		; mode 'AX!'
 endmacro

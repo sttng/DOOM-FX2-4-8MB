@@ -346,6 +346,8 @@ TTL100:
 	; mode 'AX'
 TTLMenus:
 	rep #$30		; mode 'AX!'
+	ldy.w #swtchn_eff	; (this port) the menu opens: its sound
+	jsr.w TTLMenuSound
 	jsr.w TTLMenuRelease	; Buttons released
 	jsr.w TTLMenuOpen	; Darken, menu colours, sprites
 	stz.w TMenuItem	; New Game
@@ -367,33 +369,46 @@ TTLM100:
 	beq TTLM210
 	lda.w TMenuItem
 	dec a
-	bpl TTLM200
+	bpl TTLM250
 	lda.w TMenuMax
 	dec a
-TTLM200:
-	sta.w TMenuItem
-	bra TTLM100
+	bra TTLM250
 TTLM210:
 	bit.w #joyDOWN	; DOWN
 	beq TTLM230
 	lda.w TMenuItem
 	inc a
 	cmp.w TMenuMax
-	bcc TTLM220
+	bcc TTLM250
 	lda.w #0
-TTLM220:
+TTLM250:
+	cmp.w TMenuItem	; (this port) the skull moves: its sound
+	beq TTLM260
 	sta.w TMenuItem
-	bra TTLM100
+	ldy.w #itemup_eff
+	jsr.w TTLMenuSound
+TTLM260:
+	jmp.w TTLM100
 TTLM230:
 	bit.w #(joyA|joySTART)	; ACCEPT
 	beq TTLM240
+	lda.w TMenuNum	; (this port) its sound (the slot menu: TTLMA3's)
+	cmp.w #3
+	beq TTLM237
+	ldy.w #swtchn_eff
+	jsr.w TTLMenuSound
+TTLM237:
 	lda.w TMenuNum
 	asl a
 	tax
 	jmp.w (TTLMAccept,x)
 TTLM240:
 	bit.w #joyB	; BACK
-	beq TTLM100
+	bne TTLM245
+	jmp.w TTLM100
+TTLM245:
+	ldy.w #swtchn_eff	; (this port) its sound
+	jsr.w TTLMenuSound
 	lda.w TMenuNum
 	asl a
 	tax
@@ -476,8 +491,12 @@ TTLMA3:
 	plb
 	rep #$30		; mode 'AX!'
 	bcc TTLMA35
+	ldy.w #noway_eff	; (this port) as the cartridge's wrong access code
+	jsr.w TTLMenuSound
 	jmp.w TTLM100	; Empty/damaged slot: stay in the menu
 TTLMA35:
+	ldy.w #swtchn_eff	; (this port)
+	jsr.w TTLMenuSound
 	lda.w #1
 	sta.w TitleLoad
 	phb
@@ -506,6 +525,30 @@ TTLMenuRelease:
 	lda.w JOY1
 	bne TTLMenuRelease
 	stz.w TMenuJoy
+	rts
+
+;
+;	>>>   A TITLE MENU'S SOUND EFFECT (this port)   <<<
+;
+;	The FX3 cartridge's title menus: swtchn when the menu opens and for accept
+;	and back, itemup when the skull moves, noway for an access code it does
+;	not take (here: a save slot that cannot be loaded).  The effects are in
+;	the common module, in sound RAM with the driver; a title song converted
+;	from a WAD keeps its tracks under their priority (tools/music/wad2music.py
+;	PRI_TITLE), so its notes do not cut them.  With Sounds off there are none.
+;	The pause menu has no sounds, on the cartridge either: the driver is
+;	faded out.  .Y = the effect.
+;
+	; mode 'AX'
+TTLMenuSound:
+	if useSOUND != 0
+	lda.w _SoundsOn	; SoundEffects Enabled?
+	beq TTLMSnd9	; No
+	lda.w #DCOM_START_EFFECT
+	jsl.l __SendDriverCommand
+	rep #$30		; mode 'AX!'
+TTLMSnd9:
+	endif
 	rts
 
 ;

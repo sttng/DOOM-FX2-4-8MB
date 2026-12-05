@@ -132,8 +132,8 @@ _BV4L4200:
 	cmp r1
 	from r1	; r2 = 45 degrees
 	to r2
-	blt _BV4L4400
-	lsr
+	bcc _BV4L4400	; (this port: unsigned.  The original's BLT took an angle of
+	lsr	;  exactly $8000 for less than 90 degrees: SecTable entry 512 of 129)
 	iwt r4,#$8000	; Convert to Octant 0/1
 	from r4
 ;	to	r0

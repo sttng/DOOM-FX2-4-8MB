@@ -42,6 +42,8 @@ includeonce
 	RLHIntL = 96	; Left Interrupt HPos
 	RLHIntR = 248	; 242		; Right Interrupt HPos
 
+	FPSCountMax = 39	; (this port) The largest time step (VBlanks a frame): rlmisc.asm _RLSpeedFPSRatios' last
+
 
 ;
 ;	* * * * * * *       ENGINE MAXIMUMS       * * * * * * *

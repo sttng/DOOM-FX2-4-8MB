@@ -13,12 +13,13 @@
 ;	plus the player's inventory, skill and level time.
 ;
 ;	The cartridge's GSU RAM (128 KB) is battery backed (cartridge type
-;	$15, as Yoshi's Island).  The top of bank $71 ($71:D000-$FFFF, 12 KB)
-;	is reserved for saves: the level RAM image at $71:0000 ends below
-;	RAMIMAGEEND (EXMYMAC), the walls' band buffer and colour maps above it
-;	below SAVEBASE (rlram7.asm).  A save holds the level blocks XORed with the freshly set-up
-;	level (_SaveXor) and the RL variables and WRAM part as they are, packed
-;	with a small LZ77 (about 1-3 KB per save); the slots are stored back to back.
+;	$15, as Yoshi's Island).  The top of bank $71 ($71:D000-$FFFF, 12 KB) is reserved
+;	for saves: the level RAM image at $71:0000 ends below RAMIMAGEEND
+;	(EXMYMAC), the walls' band buffer and colour maps above it below
+;	SAVEBASE (rlram7.asm).  A save holds the level blocks XORed with the
+;	freshly set-up level (_SaveXor) and the RL variables and WRAM part as
+;	they are, packed with a small LZ77 (about 1-3 KB per save); the slots
+;	are stored back to back.
 ;
 ;	SAVEBASE+0	"DSAV"
 ;	SAVEBASE+4	build id (a save only loads into the ROM build that wrote it)

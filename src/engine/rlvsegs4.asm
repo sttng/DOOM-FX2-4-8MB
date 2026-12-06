@@ -36,7 +36,7 @@
 	!rVDistance = r13	; Distance to Vertex
 
 
-	%align_pad(12, 16, (_BV4L9000-_BV4L2200)&$0F)	; align 16,(_BV4L9000-_BV4L2200)&$0f
+	%align_pad(8, 16, (_BV4L9000-_BV4L2200)&$0F)	; align 16,(_BV4L9000-_BV4L2200)&$0f
 ;
 ;	* * * * * * *       FINISHED CALCULATING VSEGMENTS' TEXTURES 2       * * * * * * *
 ;

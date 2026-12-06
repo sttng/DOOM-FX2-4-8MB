@@ -49,7 +49,7 @@
 	!rVObj0 = !rScaleF	; Pointer to NEW VisibleObject
 
 
-	%align_pad(3, 16, (_BOL9000-_BOL2000)&$0F)	; align 16,(_BOL9000-_BOL2000)&$0f
+	%align_pad(12, 16, (_BOL9000-_BOL2000)&$0F)	; align 16,(_BOL9000-_BOL2000)&$0f
 ;
 ;	* * * * * * *       FINISHED PROCESSING OBJECTS       * * * * * * *
 ;

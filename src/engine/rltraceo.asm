@@ -79,7 +79,7 @@ _RLBuildTraceObjs:
 	nop
 
 
-	%align_pad(9, 16, (_TROS9000-_RLAddObjPlotAlign)&$0F)	; align 16,(_TROS9000-_RLAddObjPlotAlign)&$0f
+	%align_pad(13, 16, (_TROS9000-_RLAddObjPlotAlign)&$0F)	; align 16,(_TROS9000-_RLAddObjPlotAlign)&$0f
 ;
 ;	* * * * * * *       FINISHED TRACING VISIBLE OBJECTS       * * * * * * *
 ;

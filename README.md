@@ -1,4 +1,4 @@
-# DOOM for the SNES — Super FX 2 (GSU-2): 4MB sd2snes & Ares version
+# DOOM for the SNES: Super FX 2 (GSU-2) - 4MB sd2snes & Ares version
 
 SNES **DOOM** rebuilt from the 1995 [`DOOM-FX`](https://github.com/RandalLinden/DOOM-FX)
 source (Randy Linden's "Reality Engine") with [`asar`](https://github.com/RPGHacker/asar).

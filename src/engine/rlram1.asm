@@ -63,6 +63,7 @@ _MDSerialNum:	%ds(1)	; APU Serial Synchronization Number
 _MDModule:	%ds(1*2)	; Resident Module# Loaded
 _MDSong:	%ds(1*2)	; Song# Loaded
 _MDLocks:	%ds(1*2)	; MusicDriver Semaphores
+_MDStall:	%ds(2)	; (this port) Commands not answered in a row (musicdrv.asm _SDC520; a byte, a word keeps the next ones even)
 
 
 ;
@@ -170,8 +171,8 @@ RLSNESXVarsE:
 RLSNESGSUXVars:
 	%ds($1E)	; ds.b (RLGSUXVarsE-RLGSUXVars)
 	assert $1E == (RLGSUXVarsE-RLGSUXVars), "cached ds size is stale (tools/fixup.py)"
-	assert (-$6FFAB4&$FFFFFF) == ((RLSNESGSUXVars-RLGSUXVars)&$FFFFFF), "cached constant RLSNESGSUXVarsO is stale (tools/fixup.py)"
-	!RLSNESGSUXVarsO = (-$6FFAB4)	; to get GSU  from SNES
+	assert (-$6FFAB2&$FFFFFF) == ((RLSNESGSUXVars-RLGSUXVars)&$FFFFFF), "cached constant RLSNESGSUXVarsO is stale (tools/fixup.py)"
+	!RLSNESGSUXVarsO = (-$6FFAB2)	; to get GSU  from SNES
 ;
 ;	>>>   TABLE OF SOUND EFFECTS COMMANDS   <<<
 ;

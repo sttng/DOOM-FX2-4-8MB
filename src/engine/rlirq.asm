@@ -294,8 +294,9 @@ _RIBDX300:
 	bit.b RLFlags
 	bne _RIB4800	; No
 	lda.w WeaponDEFGDMABytes	; Lines it takes: 1.5 + 0.14 per GDMA stack byte
-	lsr a	; (measured), here 5 + 9/64 per byte (a margin
-		; of 3 lines: it must end before the top IRQ)
+	lsr a	; (measured), here 7 + 9/64 per byte (a margin
+		; of 5 lines: it and the IRQ's end must come
+		; before the top IRQ, which is late otherwise)
 	lsr a
 	lsr a
 	pha
@@ -304,7 +305,7 @@ _RIBDX300:
 	lsr a
 	clc
 	adc 1,s
-	adc.w #5
+	adc.w #7
 	sta 1,s
 	jsr.w _RLLinesLeft	; Room left in this blank?
 	cmp 1,s
@@ -674,11 +675,12 @@ _RIBDrawD120:
 	beq _RIBDrawD050	; No: the weapon now
 	lda.w WeaponWait	; Already waited a frame?
 	bne _RIBDrawD050	; Yes: now
+	jsr.w _RLIRQUpdateSounds	; Update Regular Sound Effects (first: waiting
+				;  for the driver's answers can take over 10 lines)
 	jsr.w _RLLinesLeft	; Still at the start of the blank?
 	cmp.w #(86-4)
 	bcc _RIBDrawD050	; No
 	inc.w WeaponWait
-	jsr.w _RLIRQUpdateSounds	; Update Regular Sound Effects
 	ldx.w #0	; Phase A now
 	jmp.w (_RIBPhaseCode,x)
 _RIBDrawD050:
@@ -794,6 +796,7 @@ _RIBDrawD300:
 _RIBDrawD400:
 	rep #$10		; mode 'X!'
 	rts
+	GSUStartLines = 3	; _RLGSUStart: lines needed before the top IRQ (a phase's PostCode and start)
 ;
 ;	(this port) Lines left in the blank before the top IRQ (0 in the view).  mode 'AX'; A.
 ;
@@ -910,7 +913,10 @@ _RIT1000S:
 ;	>>>   TIMERS/COUNTERS   <<<
 ;
 	if (!DEBUG*WIRE) == 0
-	inc.w VBlankCount	; VBlankCounter++
+	inc.w VBlankCount	; VBlankCounter++ (this port: up to 255, not
+	bne ._vc	;  round to 0 after a stall: _RITDrawC)
+	dec.w VBlankCount
+._vc:
 	if usePAL != 0
 	lda.l VBlankCountF
 	clc
@@ -918,6 +924,8 @@ _RIT1000S:
 	sta.l VBlankCountF
 	bcc _RIT1100
 	inc.w VBlankCount
+	bne _RIT1100
+	dec.w VBlankCount
 _RIT1100:
 	endif
 	endif
@@ -1025,6 +1033,10 @@ _RITDrawC:
 	stz.w VBlankCount
 	rep #$20		; mode 'A!'
 	and.w #$00FF
+	cmp.w #FPSCountMax+1	; (this port) At most FPSCountMax: the FX's speed
+	bcc ._f	;  table (rlmisc.asm _RLSpeedFPSRatios) ends there (after a
+	lda.w #FPSCountMax	;  stall of 40 VBlanks or more the frame's step came
+._f:	;  from the bytes behind it)
 	sta.w FPSCount	; #FramesPerSecond
 ;
 ;	>>>   SWAP ENGINE TRANSFER VARIABLES   <<<
@@ -1103,7 +1115,35 @@ _RLIRQGSU:
 _RLGSUStart:
 	lda.w sfxSFR	; GSU Halted?
 	and.w #%0000000000100000
-	beq _RIG200	; Yes, Start It Up!
+	beq _RIG100	; Yes, Start It Up!
+	rts
+_RIG100:
+	lda.w TQNoCopy	; (this port) From the bottom IRQ's upload?  (It ends
+	bne _RIG200	;  before the top IRQ: no check, it would cost each strip)
+	lda.w GSUIRQRAM+1	; (this port) Not in the last lines before the top
+	cmp.w #lo16(_RLIRQTop)	;  IRQ (a phase's PostCode and start take up to ~1
+	bne _RIG150	;  line: an IRQ held up leaves the view's first lines
+	jsr.w _RLLinesLeft	;  black); the top IRQ starts it
+	cmp.w #GSUStartLines
+	bcs _RIG200
+	rts
+_RIG150:
+	ldx.b IRQBPhase	; ... nor before the bottom IRQ (held up, it turns the
+	cpx.w #(4*2)	;  display off late); the bottom IRQ starts it (not in
+	beq _RIG200	;  the menus: there it does not)
+	sep #$20		; mode 'a!'
+	lda.l _SLHV	; Latch Raster Position
+	lda.l _STAT78	; (reset the OPVCT flip-flop)
+	lda.l _OPVCT
+	xba
+	lda.l _OPVCT
+	and.b #1
+	xba
+	rep #$20		; mode 'A!'
+	cmp.w #(RLVIntBottom-GSUStartLines)
+	bcc _RIG200
+	cmp.w #(RLVIntBottom+1)
+	bcs _RIG200
 	rts
 	; mode 'AX'
 _RIG200:

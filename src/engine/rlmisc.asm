@@ -189,7 +189,7 @@ _RLNightmareRet:
 ;
 _RLSpeedFPSRatios:
 	!fps #= 0
-	for __rep = 0..40
+	for __rep = 0..(FPSCountMax+1)	; (this port: FPSCount is at most FPSCountMax, rlirq.asm _RITDrawC)
 	dw (!fps*20*$100)/60	; (20*fps) / 60
 	!fps #= !fps+1
 	endfor

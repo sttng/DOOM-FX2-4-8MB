@@ -904,10 +904,10 @@ SlotMenuLines:
 	; mode 'AX'
 _RLSMCSave:
 	lda.b MenuItem	; Slot
-	jsl.l SaveGame	; State packed; the save is finished after the level
-	rep #$30		; mode 'AX!'	;  is set up again (savegame.asm SaveRestore;
-	bcs ._full	;  SaveMessage shows "GAME SAVED.")
-	lda.w #$004C	; Restart the level as LOAD GAME does
+	jsl.l SaveGame	; State packed (SaveRestore finishes the save after the restart)
+	rep #$30		; mode 'AX!'
+	bcs ._full	; No room
+	lda.w #$004C	; Restart the level as LOAD GAME does (SaveMessage: the result)
 	sta.w ExitLevel+!RLSNESGSUXVarsO
 	sec	; Back to the game
 	rts

@@ -12,7 +12,7 @@
 
 	%section(REV)
 
-	VerTxt = $EFFD2
+	VerTxt = $CFFE5
 	assert (VerTxt&$FFFFFF) == ((pc()+1)&$FFFFFF), "cached constant VerTxt is stale (tools/fixup.py)"
 	%VERSTAG()	; Insert Version Tag Text
 VerTxtE:

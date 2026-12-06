@@ -11,7 +11,8 @@ FX3 ROM and rebuild them in the DOOM-FX formats (musicdrv.asm / musicdat.asm):
                                  stream, low 15 bits = stream length; else raw byte count)
   MUSIC_O.C   DeCompress blob : turbo sound-effect table (-> musicdrv.asm __MusicTurboTable)
   MUSIC_C     chunk data; MUSIC_T/MUSIC_O.C addresses are built for $47:0000 (the source's
-              MUSICDAT.A ORG), musicdat.asm relocates them to where layout.py puts it
+              MUSICDAT.A ORG); tools/musicpage.py splits MUSIC_C into 32 KB pages and
+              relocates them
 
 FX3 keeps the same driver protocol and tables, but packs its music chunks and the
 boot/driver/turbo blobs with its new compressors (DeCompress types $10/$14), which the
@@ -113,9 +114,9 @@ def build(FX3, dec, outdir, drop_modules=(), verifier=None, log=print):
 
 
 def fix_turbo(FX3, outdir, log=print):
-    """the turbo table holds FX3 ROM addresses of the raw turbo sound data; the 65816
-    streams it unpacked, relocated from $47:0000 (_DeCompressTurbo): store those chunks
-    raw and point the table at them"""
+    """the turbo table holds FX3 ROM addresses of the raw turbo sound data, which the
+    65816 streams as it is: store those chunks raw and point the table at them
+    (tools/musicpage.py relocates both for window A)"""
     import rlmusic
     md = rlmusic.MusicData(outdir)
     fx3a = [FX3[MB + OFF_TAB + 5 * i] | (FX3[MB + OFF_TAB + 5 * i + 1] << 8) | (FX3[MB + OFF_TAB + 5 * i + 2] << 16)

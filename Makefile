@@ -35,9 +35,9 @@
 #                        - a picture as one of the skies (tools/skypng.py; after wadgfx, doom2, shareware), then build
 #   make clean           - remove build/;  make distclean: also data, gamedata-* and roms/
 #
-# wadart, fx3art, doom2 and shareware then put in the retouched Pause/Save/Load menus
+# wadart, fx3art, doom2set and swset then put in the retouched Pause/Save/Load menus
 # (tools/menus/*.png via tools/menus.py retouch; PNGMENUS= leaves them out).
-# The WAD levels (wadlevels, doom2, shareware) need ZokumBSP: ZOKUMBSP=<path> if it is not on the PATH.
+# The WAD levels (wadlevels, doom2set, swset) need ZokumBSP: ZOKUMBSP=<path> if it is not on the PATH.
 #
 PYTHON ?= python3
 ZOKUMBSP ?= zokumbsp
@@ -155,9 +155,11 @@ define finish
 	cp build/doom.sfc roms/$(1).sfc && cp build/doom.sym roms/$(1).sym
 	@echo "-> roms/$(1).sfc"
 endef
+# DOOM-FX: the middle textures of two-sided lines drawn masked, as on the PC (the cartridge had none)
+DFMASKED = --masked --masked-opaque --masked-budget 65536
 doomfx:
 	$(call newset,doomfx)
-	$(PYTHON) tools/wad2gfx.py convert --data data --wad "$(WAD)"
+	$(PYTHON) tools/wad2gfx.py convert --data data --wad "$(WAD)" $(DFMASKED)
 	$(PYTHON) tools/wad2art.py convert --data data --wad "$(WAD)" --cart skill
 	$(MENUS)
 	$(PYTHON) tools/wadlevels.py --wad "$(WAD)" --zokumbsp "$(ZOKUMBSP)"

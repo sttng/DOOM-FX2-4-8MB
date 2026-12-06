@@ -17,8 +17,8 @@ Walls (WALLS.TBL/.DAT, strips in WALLIMG/BANKxx.DEF):
     end (scaling can take one or two texels more): runs, no $00 control bytes, for
     at least OVERRUN pixels (wad2gfx.py ends each bank with 4 runs of 128).
 Sprites (IMAGES.TBL/.DAT): every column decodes inside its bank with its end mark.
-Banks: only the GamePak wall banks the engine maps ($01-$0D, $18-$1F; DOOM II also $36, $37, $3A, $3B, $3F;
---masked-banks: $3C, $39, $29, $23, $27, $2B).
+Banks: only the GamePak wall banks the engine maps ($01-$0D, $18-$1F; DOOM II also $36, $37,
+$3A, $3B, $3F; --masked-banks: $3C, $39, $29, $23, $27, $2B).
 Wall format 2 (run-length strips; RLDATA/WALLS/WALLS.FMT exists): a third header byte, the
 column step 12/6/3 (+ $80: half height, each strip holds height/2 texels); the modulo has
 the low 0/1/2 bits clear; TEXTURE2.TBL holds wall indexes.

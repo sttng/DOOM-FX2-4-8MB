@@ -102,7 +102,7 @@ make wadsfx    WAD=DOOM.WAD [FULL=1]                            # make fx3sfx
   an echo of the lead part, repeats as pattern calls), with every note's
   velocity, drum hits included. Every track ends with a rest: at its loop
   the driver frees the track's voices without a release, so a note still
-  on there sounded on at its sustain level. A song must fit sound
+  sounding there held at its sustain level. A song must fit sound
   RAM; one that does not is simplified step by step (stand-in instruments,
   no echo, no guitar layer, no velocity detail, coarser or no pitch bends, fewer
   chord voices), and otherwise keeps the cartridge's song. Every ROM uses
@@ -120,12 +120,13 @@ make wadsfx    WAD=DOOM.WAD [FULL=1]                            # make fx3sfx
 
 The game targets of the README (`make doomfx`, `doom2`, `tnt`, `plutonia`,
 `shareware`) copy `gamedata-fx3` to `gamedata-<game>`, link it as `data/`
-and run these steps on it: `doomfx` runs `wad2gfx.py`, `wad2art.py --cart
-skill` and `wadlevels.py` (as `make wadgfx`, `wadart`, `wadlevels`); DOOM
-II, TNT and Plutonia `make doom2set` with the settings below; shareware
-`make swset`; then each the music (`make wadmusic`), the reworked skies
-(`make skypng`) and the build, copied to `roms/`. The steps also work alone
-on the linked data set.
+and run these steps on it: `doomfx` runs `wad2gfx.py` (`DFMASKED`: 12
+see-through middle textures, 64 KB of strips from the walls' banks),
+`wad2art.py --cart skill` and `wadlevels.py` (as `make wadgfx`, `wadart`,
+`wadlevels`); DOOM II, TNT and Plutonia `make doom2set` with the settings
+below; shareware `make swset`; then each the music (`make wadmusic`), the
+reworked skies (`make skypng`) and the build, copied to `roms/`. The steps
+also work alone on the linked data set.
 
 ## DOOM II, TNT and Plutonia
 
@@ -222,10 +223,10 @@ frames):
 
 | level | VBlanks per frame | fps |
 |---|---|---|
-| E1M1 | 3.37 | 17.8 |
-| E3M5 | 3.44 | 17.5 |
-| E4M2 | 5.37 | 11.2 |
-| E4M8 | 5.52 | 10.9 |
+| E1M1 | 3.45 | 17.4 |
+| E3M5 | 3.38 | 17.8 |
+| E4M2 | 6.26 | 9.6 |
+| E4M8 | 5.33 | 11.3 |
 
 What makes the renderer faster than the original's:
 
@@ -258,6 +259,29 @@ What makes the renderer faster than the original's:
 
 The frame rate is capped at 20 fps (3 screen thirds take 3 VBlanks; a changed
 weapon picture needs a VBlank of its own when it does not fit after a third).
+
+## IRQs, time step, driver commands
+
+* **The top and bottom IRQs on time:** the top IRQ (line 23) turns the
+  display on, the bottom one (line 199) off; one held up turned it on late
+  (the view's first lines black) or off late. The bottom IRQ sends the
+  sound commands before it decides whether the next frame's third A still
+  fits in the blank (waiting for the driver's answers can take over 10
+  lines); a weapon sent after a third needs 7 lines + 9/64 of a line per
+  GDMA stack byte left; and an FX start from an IRQ waits for the top or
+  bottom IRQ when fewer than 3 lines are left before it (`GSUStartLines`;
+  not between the strips of an upload, which ends before the top IRQ, and
+  not before a bottom IRQ in the menus, which does not start the FX).
+* **Time step:** `FPSCount` (VBlanks since the last frame) is at most
+  `FPSCountMax` (39), the end of the FX's speed table (`rlmisc.asm`
+  `_RLSpeedFPSRatios`); the VBlank count stops at 255 instead of going
+  round. After a stall of 40 VBlanks or more the next frame's step came
+  from the bytes behind the table.
+* **Driver serial number:** the driver answers each command with its
+  serial number on port 2 and ignores one equal to its last. After 8 tries
+  in a row without the answer (`musicdrv.asm` `_SDC520`), the next command
+  goes with the driver's number + 2, so the two cannot stay out of step (no
+  sound effects, the fade at a level's end waiting for good).
 
 ## Cartridge and memory map
 
@@ -407,8 +431,8 @@ can log every ROM read against the map's rules (`ACCESSMAP`).
 
 ## Song format
 
-The SPC700 driver (`src/spc700/driver.asm`, APU `$0700`–`$1EDF`) loads one module per
-song: song data and BRR samples from `$6517`, plus driver table entries
+The SPC700 driver (`src/spc700/driver.asm`, APU `$0700`–`$1EDF`) loads one
+module per song: song data and BRR samples from `$6517`, plus driver table entries
 (sample addresses `$1F00`, instruments `$2156`, envelopes `$221C`, song
 pointer `$25C4`). A song is a track count and a pointer per track. Timer 1
 runs at 50 Hz; each tick adds the tempo to an 8-bit accumulator and the

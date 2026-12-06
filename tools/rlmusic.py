@@ -15,7 +15,7 @@ _RLIRQUpdateTSounds) from the address in the turbo table into one of 4 slots
 of the APU blast buffer: the data must be a raw (unpacked) copy in MUSIC_C.
 
 The addresses are built for MUSIC_C at $47:0000 (MUSICDAT.A's ORG in the source);
-musicdat.asm relocates them to wherever layout.py puts MUSIC_C.
+tools/musicpage.py relocates them to the 32 KB pages it splits MUSIC_C into.
 """
 import os, struct
 import snescomp as sc

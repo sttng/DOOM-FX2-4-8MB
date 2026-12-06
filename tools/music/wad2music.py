@@ -403,7 +403,7 @@ def arrange(m, loop=True, echo=True, velocity=True, max_chord=None, subst=None, 
         for s, e, note, ins, vol, vel, pan, (b0, bch) in l.notes:
             if e >= length:                             # the track's last step a rest: at the loop (or end) the
                 e = length - 1                          # driver frees the track's voices without a release, so a
-                if e <= s:                              # note still on there sounded on at its sustain level
+                if e <= s:                              # note still sounding there held at its sustain level
                     continue
             if s > t:
                 ev.append(('rest', s - t)); t = s

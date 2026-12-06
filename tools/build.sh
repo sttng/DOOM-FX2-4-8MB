@@ -1,7 +1,9 @@
 #!/bin/bash
-# build.sh: make the title menus and the start screen text (titlemenus.py, startscreen.py), assemble the music driver
-# (music/drvasm.py: src/spc700/driver.asm -> build/gen/MUSIC_D.C), place the sections and refresh cached values until
-# stable (layout.py, fixup.py), write the build id, check the graphics limits (gfxlimits.py), assemble doom.asm -> build/doom.sfc
+# build.sh: make the title menus and the start screen text (titlemenus.py, startscreen.py),
+# split the music chunks into 32 KB pages (musicpage.py),
+# assemble the music driver (music/drvasm.py: src/spc700/driver.asm -> build/gen/MUSIC_D.C),
+# place the sections and refresh the cached values until stable (layout.py, fixup.py), write
+# the build id, check the graphics limits (gfxlimits.py), assemble doom.asm -> build/doom.sfc
 # (ASAR=<asar>), then pad it and set the header and checksum (romcheck.py).  make runs it.
 set -e
 cd "$(dirname "$0")/.."
@@ -24,8 +26,8 @@ for i in 1 2 3 4 5 6; do
   [ "$before" == "$after" ] && break
 done
 tail -1 build/layout.log
-# build id: save games only load into the ROM build that wrote them (a CRC of the CPU's and the FX's sources and the
-# level list; not of src/spc700, the sound CPU's code: nothing a save depends on)
+# build id: a save only loads into the build that wrote it (a CRC of the CPU's and the FX's
+# sources and the level list; not of src/spc700, the sound CPU's code: nothing a save depends on)
 python3 - <<'PY'
 import glob, zlib
 c = 0

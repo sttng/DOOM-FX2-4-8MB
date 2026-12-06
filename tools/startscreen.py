@@ -9,7 +9,8 @@ the PC start-up log (shortened to 32 columns), for the WAD the data set was made
 from: the title bar, "adding doom2.wad", the shareware / do-not-distribute notice.
 The game is found from the data set's RLLEV/levels.inc: !RLORDERSCREEN =
 shareware, !RLMAP07 set = a DOOM II set (TNT / Plutonia by the first map's name),
-otherwise The Ultimate DOOM.  The log itself is the PC executable's, not the WAD's.  tools/build.sh runs this before every build.
+otherwise The Ultimate DOOM.  The log itself is the PC executable's, not the WAD's.
+tools/build.sh runs this before every build.
 
 Writes DATA/RLDATA/COMP/starttext.inc: StartSText (the SystemText list, BG1 map
 at $2000; the title on row BAR, startscreen.asm's !STARTBARROW).

@@ -35,6 +35,7 @@ _RLInitSound:
 ;
 	stz.b SoundQueueI	; Empty Regular SoundEffects Queue
 	stz.b SoundQueueE
+	stz.w SoundQueueVol
 ;
 ;	>>>   INITIALIZE TURBO SOUND EFFECTS   <<<
 ;
@@ -328,15 +329,27 @@ _RIUSS200:
 ;
 ;	>>>   REGULAR SOUNDEFFECT   <<<
 ;
+;	(this port) The driver often answers the volume command too late for the
+;	start's short wait.  The original sent both again at the next try, and
+;	answered late again: an effect waited for frames, then went out with the
+;	ones queued behind it, each on a voice of its own (the chainsaw's idle
+;	sound: bursts of two or three, then silence).  A try that got the volume
+;	through now sends only the start.
+;
 _RIUSS500:
+	lda.w SoundQueueVol	; Volume already sent?
+	bne _RIUSS550	; Yes
 	lda.w #DCOM_SET_NEXT_EFFECT_VOL	; VOLUME LEVEL
 	jsl.l _SendDriverCommandQuick
 	bcs _RIUSS800	; TimeOut!  Don't Empty from Queue!
+	inc.w SoundQueueVol
+_RIUSS550:
 	ldx.b SoundQueueI
 	ldy.w SoundQueue+rlserEffect,x	; EFFECT NUMBER
 	lda.w #DCOM_START_EFFECT
 	jsl.l _SendDriverCommandQuick
 	bcs _RIUSS800	; TimeOut!  Don't Empty from Queue!
+	stz.w SoundQueueVol
 ;
 ;	>>>   NEXT REGULAR SOUNDEFFECT   <<<
 ;
@@ -557,6 +570,19 @@ _RIUSQ9900:
 	; dpr 0
 	; mode 'AX'
 _RLIRQQueueSound:
+	ldx.b SoundQueueI	; (this port) The same effect still waits: not twice
+_RIQS100:
+	cpx.b SoundQueueE
+	beq _RIQS150
+	cmp.w SoundQueue+rlserPriority,x
+	beq _RIQS800
+	inx
+	inx
+	cpx.w #lo16(SoundQueueEnd-SoundQueue)	; WrapAround?
+	bne _RIQS100
+	ldx.w #0
+	bra _RIQS100
+_RIQS150:
 	ldx.b SoundQueueE	; SoundEffect Queue Full?
 	inx
 	inx
@@ -571,6 +597,7 @@ _RIQS200:
 	sta.w SoundQueue+rlserPriority,x
 	plx
 	stx.b SoundQueueE
+_RIQS800:
 	clc
 _RIQS900:
 	rts

@@ -76,7 +76,7 @@ _RLBuildVSegList3:
 	iwt !rRLWallsTable,#lo16(RLWallsTable)	; RLWallsTable
 	ibt !rRLWallsTableB,#bank(RLWallsTable)
 ;
-	lms !rEMFACESB,(EMFACESB&$FFFF)	; Bank of FACES (window A)
+	lms !rEMFACESB,(EMFACESB&$FFFF)	; Bank of FACES (the SECTORS bank)
 	from !rEMFACESB
 	romb
 

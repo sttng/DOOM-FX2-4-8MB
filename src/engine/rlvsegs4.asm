@@ -505,7 +505,7 @@ _BML2100:
 	inc !rMask
 	inc !rMask
 ;	>>>   FACE: MASKED TEXTURE INDEX / Y OFFSET   <<<
-	lms r0,(EMFACESB&$FFFF)	; Bank of FACES (window A)
+	lms r0,(EMFACESB&$FFFF)	; Bank of FACES (the SECTORS bank)
 	romb
 	ibt r0,#(rlvFace-rlvFlags)
 	add !rVSeg

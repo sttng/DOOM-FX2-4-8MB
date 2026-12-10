@@ -698,7 +698,7 @@ _UDoors:
 ;
 ;	>>>   GET LINE FACE   <<<
 ;
-	lms r0,(EMFACESB&$FFFF)	; Bank of FACES (window A)
+	lms r0,(EMFACESB&$FFFF)	; Bank of FACES (the SECTORS bank)
 	romb
 	lms r0,(ULLine&$FFFF)	; Get Pointer to Line (level RAM $71)
 ;	with	r0

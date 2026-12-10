@@ -240,7 +240,7 @@ _BV1L6500:
 	getb
 	inc r14
 ;
-	lms r1,(EMFACESB&$FFFF)	; Bank of FACES (window A)
+	lms r1,(EMFACESB&$FFFF)	; Bank of FACES (the SECTORS bank)
 ;
 	with r4	; R4 = Inverse Value
 	getbh

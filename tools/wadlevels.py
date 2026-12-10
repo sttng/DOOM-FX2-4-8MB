@@ -142,7 +142,7 @@ def set_inc(updates, unused=(), used=()):
 
 
 BANK = 0x10000
-ONEBANK = ['BSP', 'AREAS', 'VERTEXES', 'SEGS']     # (FACES: window A, with the sectors)
+ONEBANK = ['BSP', 'AREAS', 'VERTEXES', 'SEGS']     # (FACES: with the sectors)
 NODE_STEPS = [('nodes rebuilt', False, 0), ('+ look-alike sectors merged', True, 0),
               ('+ light differences up to 16 merged', True, 16), ('+ light differences up to 32 merged', True, 32)]
 

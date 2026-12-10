@@ -3,8 +3,8 @@
 wadnodes.py - make a PC map's renderer data smaller for the engine
 
 The engine reads a level's BSP, AREAS, VERTEXES and SEGS through one bank
-byte, so together they must fit one 64 KB ROM bank (FACES is in window A with
-the sectors, GSU_4MB_LAYOUT_SPEC.md).  The SNES team cut
+byte, so together they must fit one 64 KB ROM bank (FACES is in the SECTORS
+bank).  The SNES team cut
 big maps down by hand; for E4M8 they merged look-alike sectors (223 -> 155)
 and rebuilt the BSP.  This tool does the same automatically:
 

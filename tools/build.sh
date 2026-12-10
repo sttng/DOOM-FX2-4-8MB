@@ -14,7 +14,7 @@ mkdir -p build/gen	# (the logs; generated: build/gen/MUSIC_D.C)
 python3 tools/titlemenus.py --data data > build/titlemenus.log
 # the start screen's text: the PC start-up log of the data set's WAD
 python3 tools/startscreen.py --data data > build/startscreen.log
-# the music chunks packed by 32 KB pages for window A
+# the music chunks in pieces of at most 32 KB, one page each
 python3 tools/musicpage.py --data data > build/musicpage.log
 # the music driver, the sound CPU's program (src/spc700/driver.asm), packed as the ROM holds it
 python3 tools/music/drvasm.py --asar "$ASAR" -o build/gen/MUSIC_D.C > build/drvasm.log

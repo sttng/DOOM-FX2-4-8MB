@@ -282,6 +282,14 @@ weapon picture needs a VBlank of its own when it does not fit after a third).
   in a row without the answer (`musicdrv.asm` `_SDC520`), the next command
   goes with the driver's number + 2, so the two cannot stay out of step (no
   sound effects, the fade at a level's end waiting for good).
+* **Sound effect commands:** a regular effect is two commands, volume and
+  start (`rlsound.asm` `_RLIRQUpdateSounds`). The driver often answers the
+  volume too late for the start's short wait (`_SendDriverCommandQuick`, 40
+  tries); the original then sent both again at the next IRQ and missed
+  again, so an effect waited for frames and went out with the ones queued
+  behind it, each on a voice of its own. `SoundQueueVol` marks a volume
+  already sent (the next try sends only the start), and an effect already
+  waiting is not queued again (`_RLIRQQueueSound`).
 
 ## Cartridge and memory map
 
@@ -502,7 +510,7 @@ Every script's header has the details and its usage.
 | `fixup.py` | refreshes the cached alignment pads, constants and `ds` sizes the asserts guard |
 | `gfxlimits.py` | checks walls and sprites against the engine's limits; holds the wall/sprite bank lists |
 | `romcheck.py` | makes the 8 MB file, checks the header, sets the checksum |
-| `musicpage.py` | the music chunks split into pieces of at most 32 KB (a section each, inside one page of window A) |
+| `musicpage.py` | the music chunks split into pieces of at most 32 KB (a section each, inside one 32 KB page) |
 
 | Data set from your files (`make data`) | |
 |---|---|

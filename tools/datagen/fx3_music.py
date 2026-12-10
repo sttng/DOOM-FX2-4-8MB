@@ -116,7 +116,7 @@ def build(FX3, dec, outdir, drop_modules=(), verifier=None, log=print):
 def fix_turbo(FX3, outdir, log=print):
     """the turbo table holds FX3 ROM addresses of the raw turbo sound data, which the
     65816 streams as it is: store those chunks raw and point the table at them
-    (tools/musicpage.py relocates both for window A)"""
+    (tools/musicpage.py relocates both to its 32 KB pages)"""
     import rlmusic
     md = rlmusic.MusicData(outdir)
     fx3a = [FX3[MB + OFF_TAB + 5 * i] | (FX3[MB + OFF_TAB + 5 * i + 1] << 8) | (FX3[MB + OFF_TAB + 5 * i + 2] << 16)

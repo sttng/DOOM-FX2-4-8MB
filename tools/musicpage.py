@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
-musicpage.py - the music/sound data laid out for ROM window A (LoROM, 32 KB pages).
+musicpage.py - the music/sound data laid out in 32 KB pages.
 
 The CPU reads the music chunks (APU uploads, RLC unpacking, turbo sound
-streaming) with 24-bit pointers that must not run over the end of a 32 KB
-LoROM page.  This splits MUSIC_C into pieces of at most 32 KB, each a section
-of its own (MUSIC_C0, MUSIC_C1, ...) that tools/layout.py keeps inside one
-page, wherever there is room; a chunk is never split.  With the chunk table and
-the turbo table (unpacked) for them:
+streaming) with 24-bit pointers, which must not run over the end of a ROM
+page.  This splits MUSIC_C into pieces of at most 32 KB, each a section of its
+own (MUSIC_C0, MUSIC_C1, ...) that tools/layout.py keeps inside one 32 KB page,
+wherever there is room; a chunk is never split.  With the chunk table and the
+turbo table (unpacked) for them:
 
   data/RLDATA/MUSIC/MUSIC_C.P<n>  piece n
   data/RLDATA/MUSIC/MUSIC_T.P     5 bytes per chunk: address, size word
   data/RLDATA/MUSIC/MUSIC_O.P     the turbo table, 6 bytes per effect (rlsound.inc rlsett*)
 
-The addresses are $47:0000 + piece * $8000 + offset in the piece; musicdat.asm /
-musicdrv.asm turn them into the LoROM address of the piece (romlo).  build.sh
-runs this before every build.
+The addresses are $47:0000 + piece * $8000 + offset in the piece; musicdrv.asm
+turns them into the CPU address of the piece's section (!sec_MUSIC_C<n>_cpu).
+build.sh runs this before every build.
 
 usage: musicpage.py [--data data]
 """

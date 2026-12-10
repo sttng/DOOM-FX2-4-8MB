@@ -86,7 +86,10 @@ Compared with the two cartridges:
   music keeps its tempo while streamed sounds load, and a fight's sounds
   start without waiting for the music driver (it made one song step and
   ran one queued command per pass of its loop, however many timer ticks had
-  gone by and commands were waiting).
+  gone by and commands were waiting); a sound effect the music driver
+  answers late no longer piles up with the ones behind it and starts on
+  several voices at once (the chainsaw's idle sound came in bursts with
+  silences between).
 * On the original cartridge: impassable windows and fences block the player
   from both sides; every monster of a level is created (the original had 100
   slots, its own levels need up to 162); a Cyberdemon killed outside E2M8 no

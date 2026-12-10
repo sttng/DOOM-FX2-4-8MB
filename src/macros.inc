@@ -267,8 +267,8 @@ endmacro
 ;
 macro EXMYMAC(lvl)
 ;
-;	BSP, AREAS, VERTEXES, SEGS (window B, one bank; FACES is in the
-;	window A part below, which both the GSU and the CPU read)
+;	BSP, AREAS, VERTEXES, SEGS (window B, one bank; FACES is in the part
+;	below)
 ;
 	%section(<lvl>_A)
 <lvl>BSP:
@@ -293,9 +293,9 @@ macro EXMYMAC(lvl)
 	endif
 <lvl>SEGSE:
 ;
-;	SECTORS, DOORS, STAIRS, FLOORS, CEILINGS, LIFTS and FACES (window A: the
-;	CPU reads them too).  The GSU reads FACES here, in the SECTORS bank
-;	(EMFACESB = EMSECTORS+2), so they do not count against the one bank above.
+;	SECTORS, DOORS, STAIRS, FLOORS, CEILINGS, LIFTS and FACES (read by the CPU
+;	too; window A).  The GSU reads FACES here, in the SECTORS bank (EMFACESB =
+;	EMSECTORS+2), so they do not count against the one bank above.
 ;
 	%section(<lvl>_B)
 <lvl>SECTORS:
@@ -328,7 +328,6 @@ macro EXMYMAC(lvl)
 		incbin "data/RLLEV/<lvl>/LIFTS"
 	endif
 <lvl>FACES:
-<lvl>FACESC:
 	if !{use<lvl>} != 0
 		incbin "data/RLLEV/<lvl>/FACES"
 	endif

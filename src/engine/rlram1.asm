@@ -234,6 +234,7 @@ _WeaponDEFGDMAStack:	%ds(((RLMaxCutSprCHRs/8)+1)*((8*2)+2))	; DEF GDMA Stack
 ;
 SoundQueue:	%ds((MaxRLRSounds*rlserSize))	; Regular SoundEffects Queue
 SoundQueueEnd:
+SoundQueueVol:	%ds(1*2)	; (this port) The queue's first effect has its volume sent (rlsound.asm)
 ;
 TSounds:	%ds((MaxRLTSounds*rlsetSize))	; Turbo SoundEffects
 ;

@@ -202,7 +202,7 @@ _RLEM5200:
 ;	* * * * * * *       OPEN DOOR       * * * * * * *
 ;
 _RLEM6000:
-	lms r0,(EMFACESB&$FFFF)	; Bank of FACES (window A)
+	lms r0,(EMFACESB&$FFFF)	; Bank of FACES (the SECTORS bank)
 	romb
 ;	from	r2				; LINE_TYPE = 1 (DOOR ENEMIES CAN OPEN)?
 ;;	to	r0

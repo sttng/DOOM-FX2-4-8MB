@@ -477,12 +477,6 @@ EMFACESTable:
 	dw lo16(!{lvl!__i}FACES)	; FACES Array
 	!__i #= !__i+1
 	endwhile
-EMFACESCTable:
-	!__i #= 0
-	while !__i < !NUMLEVELS
-	dw lo16(!{lvl!__i}FACESC)	; (this port) the CPU's copy of FACES (window A, the SECTORS bank)
-	!__i #= !__i+1
-	endwhile
 
 ;
 ;	* * * * * * *       SECTORS       * * * * * * *

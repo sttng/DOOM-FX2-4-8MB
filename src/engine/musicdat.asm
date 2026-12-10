@@ -18,9 +18,9 @@
 ;	* * * * * * *       MUSIC CHUNKS       * * * * * * *
 ;
 ;	(this port) tools/musicpage.py's pieces of at most 32 KB, one section each
-;	(MUSIC_C0...), each inside one LoROM page: the CPU reads the chunks with
+;	(MUSIC_C0...), each inside one 32 KB page: the CPU reads the chunks with
 ;	24-bit pointers, which must not cross a page.  The chunk and turbo tables
-;	(musicdrv.asm) hold their LoROM addresses.
+;	(musicdrv.asm) hold their CPU addresses.
 ;
 	!__p #= 0
 	while !__p < 32

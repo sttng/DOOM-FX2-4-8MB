@@ -255,7 +255,7 @@ _RM2XY2000:
 	stb (!rMoveLinesPtr)
 	inc !rMoveLinesPtr
 ;
-	lms r0,(EMFACESB&$FFFF)	; Bank of FACES (window A)
+	lms r0,(EMFACESB&$FFFF)	; Bank of FACES (the SECTORS bank)
 	romb
 ;
 	getb

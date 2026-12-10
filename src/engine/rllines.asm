@@ -19,8 +19,8 @@
 	; dpr 0
 _RLInitLineData:
 	rep #$30		; mode 'AX!'
-	lda.l EMSECTORS+1	; (TEMP2) bank: the CPU's copy of FACES (EXMYMAC, in the
-	sta.b Temp2+1	;  SECTORS bank: FACES itself is in window B, the GSU's)
+	lda.l EMSECTORS+1	; (TEMP2) bank: FACES, in the SECTORS bank (EXMYMAC)
+	sta.b Temp2+1
 	lda.l EMLINES
 	clc
 	adc.w #rllFlags
@@ -30,12 +30,7 @@ _RLInitLineData:
 	sta.b Temp+2
 	rep #$20		; mode 'A!'
 ;
-	phx
-	lda.l Level	; (TEMP2) = FACE.SECTORFAR
-	asl a
-	tax
-	lda.l EMFACESCTable,x
-	plx
+	lda.l EMFACES	; (TEMP2) = FACE.SECTORFAR
 	inc a	; + rlfSectorFar (= 1)
 	sta.b Temp2
 ;

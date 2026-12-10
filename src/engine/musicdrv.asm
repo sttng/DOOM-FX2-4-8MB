@@ -55,13 +55,13 @@ _MusicChunkLists:
 ;
 _MusicChunkTable:
 ;	LOAD.L/SIZE.W per chunk; (this port) tools/musicpage.py's table: $47:0000 +
-;	piece * $8000 + offset, turned into the LoROM address in that piece's section
+;	piece * $8000 + offset, turned into the CPU address in that piece's section
 	!__n #= filesize("data/RLDATA/MUSIC/MUSIC_T.P")/5
 	!__i #= 0
 	while !__i < !__n
 		!__a #= readfile3("data/RLDATA/MUSIC/MUSIC_T.P", !__i*5)-$470000
 		!__pg #= !__a>>15
-		dl romlo(!{sec_MUSIC_C!{__pg}_file}+(!__a&$7FFF))
+		dl !{sec_MUSIC_C!{__pg}_cpu}+(!__a&$7FFF)
 		dw readfile2("data/RLDATA/MUSIC/MUSIC_T.P", !__i*5+3)
 		!__i #= !__i+1
 	endwhile
@@ -69,7 +69,7 @@ _MusicChunkTable:
 ;
 ;	* * * * * * *       MUSIC TURBO SOUNDEFFECTS TABLE       * * * * * * *
 ;
-;	(this port) Unpacked (tools/musicpage.py), with the LoROM addresses of the
+;	(this port) Unpacked (tools/musicpage.py), with the CPU addresses of the
 ;	data: copied to _MusicTurboTable by _InitMusicDriver.  BWave#, data address
 ;	(bank 0: unused entry), #bytes.
 ;
@@ -83,7 +83,7 @@ __MusicTurboTable:
 		else
 			!__a #= readfile3("data/RLDATA/MUSIC/MUSIC_O.P", !__i*6+1)-$470000
 			!__pg #= !__a>>15
-			dl romlo(!{sec_MUSIC_C!{__pg}_file}+(!__a&$7FFF))
+			dl !{sec_MUSIC_C!{__pg}_cpu}+(!__a&$7FFF)
 		endif
 		dw readfile2("data/RLDATA/MUSIC/MUSIC_O.P", !__i*6+4)
 		!__i #= !__i+1
@@ -439,7 +439,7 @@ _SDCL600:
 ;
 _SendDriverCommand:
 ;__SendDriverCommand	equ	((**&$00ff8000)<<1)+(**&$7fff)+$8000
-	__SendDriverCommand = $EB6F7
+	__SendDriverCommand = $EB719
 	assert (__SendDriverCommand&$FFFFFF) == ((romlo(realbase()))&$FFFFFF), "cached constant __SendDriverCommand is stale (tools/fixup.py)"
 	ldx.w #$2800	; .X = TimeOut Counter
 ;
@@ -465,7 +465,7 @@ _SDC220:
 	; dpr 0
 _SendDriverCommandQuick:
 ;__SendDriverCommandQuick	equ	((**&$00ff8000)<<1)+(**&$7fff)+$8000
-	__SendDriverCommandQuick = $EB70F
+	__SendDriverCommandQuick = $EB731
 	assert (__SendDriverCommandQuick&$FFFFFF) == ((romlo(realbase()))&$FFFFFF), "cached constant __SendDriverCommandQuick is stale (tools/fixup.py)"
 	if usePAL == 0
 	ldx.w #40	; .X = TimeOut Counter

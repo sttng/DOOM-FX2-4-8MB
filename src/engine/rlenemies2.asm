@@ -683,7 +683,7 @@ _RLE2T5700:
 	to r6
 	getbh
 ;
-	lms r0,(EMFACESB&$FFFF)	; Bank of FACES (window A)
+	lms r0,(EMFACESB&$FFFF)	; Bank of FACES (the SECTORS bank)
 	romb	; Set ROM Bank
 	move r14,r2	; Move to FACE.SECTORNEAR
 ;

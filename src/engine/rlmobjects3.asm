@@ -401,6 +401,19 @@ _RLMO2120:
 	sms (PlayerFallV&$FFFF),r4
 	lmult	; R0 = (v + n/2) * n >> 16 (whole units)
 	move r6,r0
+;	(this port) Landing this frame (ObjectZ - drop < FloorHeight) stops the
+;	fall, as PC DOOM's momz: on a lowering floor the player falls a few units
+;	and lands each frame, so the speed must not keep growing (it wrapped to
+;	a huge rise on DOOM II MAP29's long lift).
+	from r1	; ObjectZ - drop
+;	to	r0
+	sub r6
+;	from	r0				; >= FloorHeight?
+	cmp r2
+	bge _RLMO2190	; Yes, still falling
+	nop
+	sub r0	; No, landed: no fall speed
+	sms (PlayerFallV&$FFFF),r0
 	bra _RLMO2190
 	nop
 _RLMO2150:

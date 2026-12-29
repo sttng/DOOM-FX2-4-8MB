@@ -23,6 +23,9 @@
 	; dbr ?
 	; dpr 0
 RAGE:
+	rep #$20		; mode 'A!'
+	lda.w #0	; (this port) The level select cheat: off
+	sta.l CheatLevelSelect
 ;
 ;	* * * * * * *       ATTRACT MODE       * * * * * * *
 ;
@@ -178,6 +181,12 @@ RAGE7000:
 ;
 	; mode 'a'
 RAGE7200:
+	cmp.b #$57	; (this port) LEVEL SELECT (the cheat's, rlmenus.asm: the level
+	bne RAGE7210	;  in the high byte): inventory and skill kept, no score page
+	lda.l ExitLevel+1
+	sta.w Level
+	jmp.w RAGE7900
+RAGE7210:
 	cmp.b #lo16($4C52)	; NEW GAME
 	bne RAGE7300
 	rep #$20		; mode 'A!'
@@ -284,6 +293,11 @@ RAGE7900:
 	lda.l BackPack	; Player's BackPack
 	and.w #$00FF
 	sta.w _PlayerBackPack
+	lda.l ExitLevel	; (this port) The level select cheat: the level now
+	and.w #$00FF
+	cmp.w #$0057
+	bne RAGE8000
+	jmp.w RAGE5000
 
 ;
 ;	* * * * * * *       SCORE SCREEN       * * * * * * *

@@ -18,6 +18,8 @@
 	incsrc "src/include/music.inc"
 	incsrc "src/include/savegame.inc"
 	incsrc "data/RLDATA/COMP/menus.inc"	; (tools/menus.py)
+	incsrc "data/RLDATA/COMP/menusls.inc"	; (tools/menus.py ls)
+	incsrc "src/include/dmlevels.inc"	; the level select (level select cheat)
 
 
 	%section(ENGINE)
@@ -93,7 +95,7 @@ _RLM200:
 	sta.w MenuSkillLevel
 	lda.w #bank(_RLMainMenuData)	; MAIN MENUDATA
 	sta.b MenuData+2
-	lda.w #lo16(_RLMainMenuData)
+	jsr.w _RLMainMenu	; (this port: with Which Level? after the level select cheat)
 	stz.b MenuItem	; First Item
 
 ;
@@ -263,6 +265,7 @@ _RLM2000:
 	rep #$20		; mode 'A!'
 	lda.b MenuItem	; Position MenuSkull
 	jsr.w _RLMenuSkull
+	jsr.w _RLLMCRedraw	; (this port) The level select: the level line
 	lda.w JOY1Stat	; JOY1Status
 	and.w #$00FF
 	beq _RLM2200	; Joystick ($00)?  Else MOUSE
@@ -286,8 +289,25 @@ _RLM2400:
 _RLM2500:
 	sta.b MenuJoyOld
 	jsl.l CheatPress	; (this port) cheats.asm: taken by a cheat?
-	bcs _RLM2000	; Yes, Wait for Change!
+	bcc _RLM2600
+	lda.l CheatLevelSelect	; Yes: the level select cheat, just entered?
+	beq _RLM2550
+	lda.b MenuData
+	cmp.w #lo16(_RLMainMenuData)
+	bne _RLM2550
+	lda.b MenuItem	; YES!  The main menu with Which Level?
+	cmp.w #4	; (Music/Sounds/Rumble: one item on)
+	bcc _RLM2520
+	inc a
+	sta.b MenuItem
+_RLM2520:
+	lda.w #lo16(_RLMainMenuLSData)
+	jmp.w _RLMenus2
+_RLM2550:
+	jmp.w _RLM2000	; Wait for Change!
+_RLM2600:
 	lda.b MenuJoyOld
+
 
 ;
 ;	* * * * * * *       ESCAPE       * * * * * * *
@@ -581,6 +601,11 @@ _RLMenuToggle:
 	eor.w #$FFFF
 	sta.b (Temp)
 _RLMenuToggle2:
+	lda.b MenuData	; (this port) The main menu with Which Level?
+	cmp.w #lo16(_RLMainMenuLSData)
+	bne ._2
+	jmp.w _RLMenuToggleLS	; (its glyphs: all three at once)
+._2:
 	lda.b [MenuData],y	; Get Variable to Update
 	sta.b Temp
 	lda.b (Temp)
@@ -644,6 +669,72 @@ _RLMenuToggleTiles:
 	dw !MENUTOG_off00,!MENUTOG_off01,!MENUTOG_off02,!MENUTOG_off10,!MENUTOG_off11,!MENUTOG_off12
 	dw !MENUTOG_on00,!MENUTOG_on01,!MENUTOG_on02,!MENUTOG_on10,!MENUTOG_on11,!MENUTOG_on12
 
+;
+;	>>>   (THIS PORT) THE MAIN MENU WITH WHICH LEVEL?: THE THREE ON/OFF GLYPHS   <<<
+;
+;	Its lines are evenly spaced, so the glyphs of two lines can share a tile row:
+;	the tiles around them are drawn at once, one set per On/Off combination
+;	(tools/menus.py ls).
+;
+	; mode 'AX'
+_RLMenuToggleLS:
+	lda.w _RumbleOn	; The combination: bit 0 Music, 1 Sounds, 2 Rumble
+	and.w #$0001
+	asl a
+	sta.b Temp+2
+	lda.w _SoundsOn
+	and.w #$0001
+	ora.b Temp+2
+	asl a
+	sta.b Temp+2
+	lda.w _MusicOn
+	and.w #$0001
+	ora.b Temp+2
+	asl a
+	tax
+	lda.l _RLLSToggleOfs,x	; Its tiles
+	tax
+	lda.w ViewB	; DRAWD/E? Adjust Base of Characters
+	and.w #$00FF
+	beq ._0
+	lda.w #((vmCHRD-((vmCHRD>>12)<<12))/(32/2))
+._0:
+	sta.b Temp
+	jsr.w _RLMenuWaitVBlank	; Wait for VBlank
+	rep #$20		; mode 'A!'
+	ldy.w #0
+._1:
+	tya	; The tile's map position
+	phx
+	tax
+	lda.l _RLLSToggleCells,x
+	plx
+	clc
+	adc.w #(vmMAP2+(4*32*2/2))
+	sta.w VMADDL
+	lda.l _RLLSToggleTiles,x
+	clc
+	adc.b Temp
+	sta.w VMDATAL
+	inx
+	inx
+	iny
+	iny
+	cpy.w #(!PAUSELS_NCELLS*2)
+	bcc ._1
+	clc
+	rts
+_RLLSToggleOfs:	; per combination: its tiles in _RLLSToggleTiles
+	!__i #= 0
+	while !__i < 8
+	dw !__i*!PAUSELS_NCELLS*2
+	!__i #= !__i+1
+	endwhile
+_RLLSToggleCells:	; the tiles' map positions (menu rows)
+	%lstoggle_cells()
+_RLLSToggleTiles:	; per combination, the tiles
+	%lstoggle_tiles()
+
 
 ;	* * * * * * *       MAIN MENU CODE       * * * * * * *
 ;
@@ -657,6 +748,20 @@ _RLMMCInit:
 	jsr.w _RLMenuToggle2
 	ldy.w #(_RLMainMenuRumbleData-_RLMainMenuData)	; Rumble On/Off
 	jmp.w _RLMenuToggle2
+_RLMMLSInit:	; (this port) The main menu with Which Level?: Music/Sounds/Rumble On/Off
+	jmp.w _RLMenuToggleLS
+;
+;	>>>   (THIS PORT) .A = THE MAIN MENU (WITH WHICH LEVEL? AFTER THE LEVEL SELECT CHEAT)   <<<
+;
+	; mode 'AX'
+_RLMainMenu:
+	lda.l CheatLevelSelect
+	bne ._ls
+	lda.w #lo16(_RLMainMenuData)
+	rts
+._ls:
+	lda.w #lo16(_RLMainMenuLSData)
+	rts
 ;
 ;	>>>   RESTART LEVEL   <<<
 ;
@@ -772,7 +877,7 @@ _RLSMCSkillLevel:
 	; mode 'AX'
 _RLSMCMainMenu:
 	stz.b MenuItem
-	lda.w #lo16(_RLMainMenuData)	; MAIN MENU!
+	jsr.w _RLMainMenu	; MAIN MENU!
 	jmp.w _RLMenus2
 
 
@@ -940,6 +1045,173 @@ _RLSMCLoad:
 	lda.w #$004C	; LOAD GAME! (rage.asm restarts the level, then
 	sta.w ExitLevel+!RLSNESGSUXVarsO	; SaveRestore puts its saved state back)
 	sec
+	rts
+
+;
+;	* * * * * * *       THE LEVEL SELECT       * * * * * * *
+;
+;	(this port) The level select cheat's (Which Level? in the main menu,
+;	cheats.asm): one item per level the set has (dmlevels.inc), its line in the
+;	slot font, UP/DOWN one level, LEFT/RIGHT nine.
+;
+	RLDMLEVELROW = 3	; The level line: menu row, column (tools/menus.py LEVEL_ROW/COL)
+	RLDMLEVELCOL = 6
+;
+;	>>>   WHICH LEVEL? (THE LEVEL SELECT CHEAT): ITS MENU, THE CURRENT LEVEL'S ITEM   <<<
+;
+	; mode 'AX'
+_RLMMCWarp:
+	pla	; Fix Stack
+	ldx.w #0
+._1:
+	lda.l RLDMLevelTable,x
+	and.w #$00FF
+	cmp.w Level
+	beq ._2
+	inx
+	cpx.w #RLDMLEVELS
+	bcc ._1
+	ldx.w #0
+._2:
+	stx.b MenuItem
+	lda.w #lo16(_RLWarpMenuData)	; LEVEL SELECT MENU!
+	jmp.w _RLMenus2
+;
+;	>>>   THE LEVEL: GO THERE (THE INVENTORY AND THE SKILL KEPT; NOT WHEN DEAD)   <<<
+;
+	; mode 'AX'
+_RLWMCLevel:
+	lda.w PlayerHealth+!RLSNESGSUXVarsO	; Player Dead?
+	dec a
+	bmi ._dead	; Yes: stay in the menu
+	ldx.b MenuItem
+	lda.l RLDMLevelTable-1,x	; The level (high byte)
+	and.w #$FF00
+	ora.w #$0057	; LEVEL SELECT! (rage.asm)
+	sta.w ExitLevel+!RLSNESGSUXVarsO
+	sec
+	rts
+._dead:
+	clc
+	rts
+_RLWMCBack:
+	lda.w #4	; Back: the main menu, Which Level?
+	sta.b MenuItem
+	lda.w #lo16(_RLMainMenuLSData)	; MAIN MENU!
+	jmp.w _RLMenus2
+;
+;	>>>   LEFT/RIGHT: NINE LEVELS   <<<
+;
+	; mode 'AX'
+_RLLMCLeft:
+	lda.b MenuItem	; LEFT: nine levels back
+	sec
+	sbc.w #9
+	bpl ._1
+	lda.w #0
+._1:
+	sta.b MenuItem
+	clc
+	rts
+_RLLMCRight:
+	lda.b MenuItem	; RIGHT: nine levels on
+	clc
+	adc.w #9
+	cmp.w #RLDMLEVELS
+	bcc ._1
+	lda.w #RLDMLEVELS-1
+._1:
+	sta.b MenuItem
+	clc
+	rts
+;
+;	The level line (MenuItem's "MAP07 DEAD SIMPLE", slot font) into the menu's map
+;	in MenuDeCompBuffer and (VBlank) to VRAM: _RLLMCRedraw when MenuItem is not the
+;	level shown (every frame of every menu), _RLLMCInit when the menu is shown.
+;
+	; mode 'AX'
+_RLLMCRedraw:
+	lda.b MenuData	; The level select?
+	cmp.w #lo16(_RLWarpMenuData)
+	bne ._9
+	lda.b MenuItem	; A new level?
+	cmp.w MenuLevelShown
+	bne _RLLMCInit
+._9:
+	rts
+_RLLMCInit:
+	lda.b MenuItem
+	sta.w MenuLevelShown
+	tax
+	lda.l RLDMLevelTable,x	; The level
+	jsl.l LevelText	; SaveText
+	rep #$30		; mode 'AX!'
+	lda.w ViewB	; DRAWD/E? Adjust Base of Characters
+	and.w #$00FF
+	beq ._0
+	lda.w #((vmCHRD-((vmCHRD>>12)<<12))/(32/2))
+._0:
+	ora.w #!SLOTFONT_PAL
+	sta.b Temp	; Slot font tile base
+	lda.l MenuDeCompBuffer+(0*32*2)	; Blank: the menu's top left cell
+	sta.b Temp+2
+	stz.b Temp+4	; (<>0: the text ended)
+	ldx.w #lo16(MenuDeCompBuffer)+((((0+RLDMLEVELROW)*32)+RLDMLEVELCOL)*2)
+	ldy.w #0
+._c:
+	lda.b Temp+4
+	bne ._b
+	phx
+	tyx
+	lda.l SaveText,x	; Next Character
+	plx
+	and.w #$00FF
+	beq ._e
+	sec
+	sbc.w #32
+	cmp.w #(91-32)
+	bcc ._1
+	lda.w #0	; (space)
+._1:
+	phx
+	tax
+	lda.l _RLSlotFontTable,x
+	plx
+	and.w #$00FF
+	beq ._b	; blank stays blank
+	clc
+	adc.b Temp
+	bra ._w
+._e:
+	inc.b Temp+4
+._b:
+	lda.b Temp+2
+._w:
+	sta.l 0+(bank(MenuDeCompBuffer)<<16),x
+	inx
+	inx
+	iny
+	cpy.w #(32-RLDMLEVELCOL)
+	bcc ._c
+	jsr.w _RLMenuWaitVBlank	; Wait for VBlank
+	; mode 'a'
+	lda.b #$80	; The map row to VRAM
+	sta.w VMAINC
+	ldx.w #vmMAP2+((4+RLDMLEVELROW)*32)
+	stx.w VMADDL
+	lda.b #%00000001	; A->B, 1-Add-Write2x
+	sta.w DMA0INC
+	lda.b #lo16(VMDATAL)
+	sta.w DMA0DEST
+	ldx.w #lo16(MenuDeCompBuffer)+((0+RLDMLEVELROW)*32*2)
+	stx.w DMA0A1L
+	lda.b #bank(MenuDeCompBuffer)
+	sta.w DMA0A1B
+	ldx.w #(32*2)
+	stx.w DMA0NUML
+	lda.b #1
+	sta.w MDMAEN
+	rep #$30		; mode 'AX!'
 	rts
 
 
@@ -1147,6 +1419,60 @@ _RLMainMenuRumbleData:
 	endif
 	dw 0	; MenuKeys Terminator
 
+;
+;	(this port) THE MAIN MENU AFTER THE LEVEL SELECT CHEAT: WHICH LEVEL? AFTER LOAD GAME
+;	(tools/menus.py ls: the eight lines evenly spaced, their cursor y; the On/Off
+;	glyphs: _RLMenuToggleLS)
+;
+_RLMainMenuLSData:
+	dl RLMainMenuLSMap	; Menu VRAM Map
+	dl RLMainMenuLSDef	; Menu VRAM Def
+	dl RLMainMenuHDMATM	; Menu HDMATM Table
+	dw lo16(_RLMMLSInit-1)	; Menu InitCode
+	dw lo16(_RLM9000-1)	; Menu BackCode
+;
+	db 8	; #Items
+	dw lo16(_RLMMCReStartLevel-1)	; ReStart Level
+	dw 0,0,(!PAUSELS_Y0<<8)+64
+	dw lo16(_RLMMCNewGame-1)	; New Game
+	dw 0,0,(!PAUSELS_Y1<<8)+64
+	dw lo16(_RLMMCSaveGame-1)	; Save Game
+	dw 0,0,(!PAUSELS_Y2<<8)+64
+	dw lo16(_RLMMCLoadGame-1)	; Load Game
+	dw 0,0,(!PAUSELS_Y3<<8)+64
+	dw lo16(_RLMMCWarp-1)	; Which Level?
+	dw 0,0,(!PAUSELS_Y4<<8)+64
+	dw lo16(_RLMenuToggle-1)	; Music On/Off
+	dw _MusicOn,0,(!PAUSELS_Y5<<8)+64
+	dw lo16(_RLMenuToggle-1)	; Sounds On/Off
+	dw _SoundsOn,0,(!PAUSELS_Y6<<8)+64
+	dw lo16(_RLMenuToggle-1)	; Rumble On/Off
+	dw _RumbleOn,0,(!PAUSELS_Y7<<8)+64
+;
+	dw pjWEAPON,lo16(_RLMMCWeaponCycle-1)	; Weapon Cycle
+	dw 0	; MenuKeys Terminator
+
+;
+;	(this port) WHICH LEVEL? (THE LEVEL SELECT CHEAT)
+;
+_RLWarpMenuData:
+	dl RLLevelMenuMap	; Menu VRAM Map
+	dl RLLevelMenuDef	; Menu VRAM Def
+	dl RLSlotMenuHDMATM	; Menu HDMATM Table
+	dw lo16(_RLLMCInit-1)	; Menu InitCode
+	dw lo16(_RLWMCBack-1)	; Menu BackCode
+	db RLDMLEVELS	; #Items: the levels (the skull stays at the level line)
+	!__i #= 0
+	while !__i < RLDMLEVELS
+	dw lo16(_RLWMCLevel-1)
+	dw 0,0,(((RLDMLEVELROW*8)+52)<<8)+((RLDMLEVELCOL*8)+3)
+	!__i #= !__i+1
+	endwhile
+	dw joyLEFT,lo16(_RLLMCLeft-1)	; LEFT: nine levels back
+	dw joyRIGHT,lo16(_RLLMCRight-1)	; RIGHT: nine levels on
+	dw 0	; MenuKeys Terminator
+
+
 
 ;
 ;	* * * * * * *       SKILL MENU       * * * * * * *
@@ -1206,6 +1532,10 @@ RLMainMenuMap:	; Restart Level/New Game/Save Game/Load Game/Music/Sounds/Rumble
 	incbin "data/RLDATA/COMP/PauseMenu.map0"	; (tools/menus.py)
 RLMainMenuDef:
 	incbin "data/RLDATA/COMP/PauseMenu.def0"
+RLMainMenuLSMap:	; (this port) ... and Which Level? (tools/menus.py ls)
+	incbin "data/RLDATA/COMP/PauseMenuLS.map0"
+RLMainMenuLSDef:
+	incbin "data/RLDATA/COMP/PauseMenuLS.def0"
 RLMainMenuHDMATM:
 	db 127	; BG1+BG2+OBJ at Top
 	db $13
@@ -1233,6 +1563,12 @@ RLSlotMenuHDMATM:
 	db $00	; END
 _RLSlotFontTable:	; ASCII 32-90 -> tile# (tools/menus.py)
 	%slotfont_table()
+RLDMLevelTable:	; (this port) the level select: its levels (dmlevels.inc)
+	%dmlevel_table()
+RLLevelMenuMap:	; Which Level? (the level line: _RLLMCInit; tools/menus.py ls)
+	incbin "data/RLDATA/COMP/LevelMenu.map0"
+RLLevelMenuDef:	; (SlotMenu.def0's tiles first: the slot font)
+	incbin "data/RLDATA/COMP/LevelMenu.def0"
 
 ;
 ;	* * * * * * *       SKILL MENU DATA       * * * * * * *

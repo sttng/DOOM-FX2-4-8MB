@@ -116,7 +116,11 @@ DemoCount:	%ds(1*2)	; #Cycles
 ;	>>>   MENU VARIABLES   <<<
 ;
 MenuSkillLevel:	%ds(1*2)	; 0=Easy,1=Med,2=Hrd,3=UltVio,4=Ngtmre
-CheatStep:	%ds(3*2)	; (this port) cheats.asm: per cheat, the next press (offset in its sequence)
+MenuLevelShown:	%ds(1*2)	; the pause menu's level select: the level whose line is shown
+CheatStep:	%ds(4*2)	; (this port) cheats.asm: per cheat, the next press (offset in its sequence)
+CheatLevelSelect:	%ds(1*2)	; (this port) <>0: the level select cheat is on (the pause menu has Which Level?)
+CheatJoyOld:	%ds(1*2)	; (this port) cheats.asm: the joypad bits of the last state seen (presses: buttons newly down)
+CheatTaken:	%ds(1*2)	; (this port) cheats.asm: the buttons of presses a cheat took, while still down
 
 
 ;
@@ -171,8 +175,8 @@ RLSNESXVarsE:
 RLSNESGSUXVars:
 	%ds($1E)	; ds.b (RLGSUXVarsE-RLGSUXVars)
 	assert $1E == (RLGSUXVarsE-RLGSUXVars), "cached ds size is stale (tools/fixup.py)"
-	assert (-$6FFAB2&$FFFFFF) == ((RLSNESGSUXVars-RLGSUXVars)&$FFFFFF), "cached constant RLSNESGSUXVarsO is stale (tools/fixup.py)"
-	!RLSNESGSUXVarsO = (-$6FFAB2)	; to get GSU  from SNES
+	assert (-$6FFAA8&$FFFFFF) == ((RLSNESGSUXVars-RLGSUXVars)&$FFFFFF), "cached constant RLSNESGSUXVarsO is stale (tools/fixup.py)"
+	!RLSNESGSUXVarsO = (-$6FFAA8)	; to get GSU  from SNES
 ;
 ;	>>>   TABLE OF SOUND EFFECTS COMMANDS   <<<
 ;

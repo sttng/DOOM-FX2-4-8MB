@@ -8,12 +8,18 @@
 ;**********************************************************************
 ;
 ;	The three button cheats of The Ultimate DOOM cartridge (FX3), with its
-;	button sequences, entered in the pause menu: the main menu passes every
-;	new joypad state to CheatPress (rlmenus.asm _RLM2500).  Each cheat
-;	follows its own sequence; a wrong press starts it over.  A press that
-;	continues a cheat already begun is taken by it and does nothing in the
-;	menu (A and Down are menu buttons); the first presses (R, L, Right)
-;	do nothing there anyway.  Not with the mouse, not while dead.
+;	button sequences, and a level select, entered in the pause menu: the
+;	main menu passes every new joypad state to CheatPress (rlmenus.asm
+;	_RLM2500).  Each cheat follows its own sequence; a wrong press starts it
+;	over.  A press is a button newly down (one held stays down: a D-pad rolled
+;	from Down to Left, Down+Left, is a Left).  A press that continues one of
+;	the first three cheats is taken by it and does nothing in the menu (A
+;	and Down are menu buttons), also while it stays down (R, R+A, A: no A for
+;	the menu); their
+;	first presses (R, L, Right) do nothing there anyway.  The level select's
+;	presses are not taken (Up and Down move the skull, the others do nothing
+;	in the main menu) but its last.  Not with the mouse; the first three not
+;	while dead.
 ;
 ;	  R A Down Down Down Down Down A L        ammo to the maximum (doubled
 ;	                                          with the backpack), every
@@ -24,6 +30,10 @@
 ;	  Right Right Down Down Left Left Left    the whole map, and the monsters
 ;	    Left, twice                           on it, for this level
 ;	                                          (ComputerMap = 2, rlautomap.asm)
+;	  Up Up Down Down Left Right Left Right   (this port) the level select: the
+;	    R L                                   main menu gets "Which Level?"
+;	                                          (CheatLevelSelect, until the
+;	                                          console is reset; rlmenus.asm)
 ;
 ;	FX3 checks the sequences while playing; it gives its fixed ammo counts
 ;	(200/50/50/300) and sets the health to 100%.
@@ -43,7 +53,7 @@
 	else
 	CHEATKEYS = $3F	; The 6 keys (bits 0-5)
 	endif
-	CHEATS = 3
+	CHEATS = 4
 
 
 	%section(CHEATS)
@@ -60,27 +70,47 @@ CheatReset:
 	sta.l CheatStep
 	sta.l CheatStep+2
 	sta.l CheatStep+4
+	sta.l CheatStep+6
+	sta.l CheatJoyOld
+	sta.l CheatTaken
 	plp
 	rtl
 
 ;
 ;	* * * * * * *       A NEW JOYPAD STATE IN THE MENU       * * * * * * *
 ;
-;	.A = the joypad bits (0 on a release).  C = 1: the press was taken by a
-;	cheat.  mode 'AX' in and out; dpr 0, dbr ?; A, X, Temp.
+;	.A = the joypad bits.  C = 1: the press was taken by a cheat (the level
+;	select cheat: then the main menu with Which Level? follows, rlmenus.asm).
+;	mode 'AX' in and out; dpr 0, dbr ?; A, X, Temp.
 ;
 CheatPress:
 	rep #$30		; mode 'AX!'
+	sta.b Temp+4
+	lda.l CheatJoyOld	; The buttons newly down
+	eor.w #$FFFF
+	and.b Temp+4
 	sta.b Temp	; The press
+	lda.b Temp+4
+	sta.l CheatJoyOld
+	and.l CheatTaken	; The taken presses still down
+	sta.l CheatTaken
 	stz.b Temp+2	; Not taken
-	tax
-	beq .done	; A release
+	lda.b Temp
+	bne +
+	lda.l CheatTaken	; None (a release): the menu ignores it while a
+	beq .done	;  taken press is still down (R, R+A, A: no A for
+	inc.b Temp+2	;  the menu)
+	bra .done
++
 	lda.l JOY1Stat	; Joypad ($00), not the mouse
 	and.w #$00FF
 	bne .done
-	lda.b MenuData	; The main pause menu only
+	lda.b MenuData	; The main pause menu only (either)
 	cmp.w #lo16(_RLMainMenuData)
+	beq +
+	cmp.w #lo16(_RLMainMenuLSData)
 	bne .done
++
 	ldx.w #0
 .cheat:
 	stx.b Temp+4	; Cheat*2
@@ -94,6 +124,9 @@ CheatPress:
 	bne .miss
 	lda.b Temp+6	; A cheat already begun: the menu ignores it
 	beq +
+	lda.b Temp+4	; (not the level select's: its Up and Down move the
+	cmp.w #(3*2)	;  skull, its others do nothing in the main menu)
+	bcs +
 	inc.b Temp+2
 +
 	lda.l CheatSeqs+2,x	; The last one?
@@ -127,11 +160,26 @@ CheatPress:
 	bne .cheat
 .done:
 	lda.b Temp+2	; C = taken
-	cmp.w #1
+	beq +
+	lda.b Temp	; (its buttons: taken while down)
+	ora.l CheatTaken
+	sta.l CheatTaken
+	sec
+	rtl
++
+	clc
 	rtl
 
 .apply:
-	dw .ammo,.god,.map
+	dw .ammo,.god,.map,.lvl
+
+;
+;	>>>   LEVEL SELECT (THIS PORT)   <<<
+;
+.lvl:
+	lda.w #1	; Which Level? in the main menu
+	sta.l CheatLevelSelect
+	rts
 
 ;
 ;	>>>   VERY HAPPY AMMO   <<<
@@ -219,7 +267,7 @@ CheatPress:
 ;	>>>   THE SEQUENCES (0 = THE END)   <<<
 ;
 CheatSeqOfs:
-	dw CheatSeqAmmo-CheatSeqs,CheatSeqGod-CheatSeqs,CheatSeqMap-CheatSeqs
+	dw CheatSeqAmmo-CheatSeqs,CheatSeqGod-CheatSeqs,CheatSeqMap-CheatSeqs,CheatSeqLevel-CheatSeqs
 CheatSeqs:
 CheatSeqAmmo:
 	dw joyR,joyA,joyDOWN,joyDOWN,joyDOWN,joyDOWN,joyDOWN,joyA,joyL,0
@@ -229,6 +277,8 @@ CheatSeqGod:
 CheatSeqMap:
 	dw joyRIGHT,joyRIGHT,joyDOWN,joyDOWN,joyLEFT,joyLEFT,joyLEFT,joyLEFT
 	dw joyRIGHT,joyRIGHT,joyDOWN,joyDOWN,joyLEFT,joyLEFT,joyLEFT,joyLEFT,0
+CheatSeqLevel:	; (this port)
+	dw joyUP,joyUP,joyDOWN,joyDOWN,joyLEFT,joyRIGHT,joyLEFT,joyRIGHT,joyR,joyL,0
 ;
 CheatAmmo:	; Bullets, Shells, Rockets, Cells (rlmove8.asm)
 	dw 200,50,50,300

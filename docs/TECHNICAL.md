@@ -57,11 +57,11 @@ make wadsfx    WAD=DOOM.WAD [FULL=1]                            # make fx3sfx
   206: no multiplayer frames), not the 229 of the source's `ImageList` (three
   barrel-explosion frames were missing).
 * **Title, menus, fonts** (`wad2art.py`): `TITLEPIC`, the menus in DOOM's
-  menu lettering (scaled to the cartridge's line height), the menu skull and
-  the HUD font. `--intermission` adds the WIMAP pictures, `--textfont` the
+  menu lettering (scaled to the cartridge's line height) and the menu skull
+  (the in-game message font stays the cartridge's). `--intermission` adds the WIMAP pictures, `--textfont` the
   credits/end-text font, `--episodes N` limits the episode menu, `--title PNG`
   takes a 256×224 picture instead of `TITLEPIC`, `--cart ITEM,...` keeps the
-  cartridge's skill/episode menu, skull or fonts. Every build keeps the
+  cartridge's skill/episode menu, skull or text font. Every build keeps the
   cartridge's skill menu (`make wadart`, `doom2set`, `swset` and `doomfx` pass
   `--cart skill`).
 * **Pause, Save Game and Load Game menus** in the cartridge's lettering
@@ -204,8 +204,7 @@ make shareware WAD=DOOM1.WAD     # a copy of gamedata-fx3 as gamedata-shareware,
   PRICE $9.00"), converted by `wad2art.py --title`.
 * **Menus:** the retouched Pause, Save Game and Load Game menus
   (`tools/menus/*.png`, `menus.py retouch`); the cartridge's skill and
-  four-episode menus, menu skull, message and text fonts (`wad2art.py
-  --cart`). `!RLORDERSCREEN`: a new game on Episodes 2–4 shows the WAD's
+  four-episode menus, menu skull and text font (`wad2art.py --cart`). `!RLORDERSCREEN`: a new game on Episodes 2–4 shows the WAD's
   order screen (`HELP2`) until a button is pressed, then the title.
 * **Windows and grates** (the BRNBIG/BRNSMAL windows, BROWNGRN) are drawn
   masked, as on the PC; the cartridge had none.

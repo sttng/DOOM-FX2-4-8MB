@@ -13,7 +13,7 @@ are fixed in rlmenus.asm).  Built by convert:
               whole; others are assembled from letters cut out of them.  At
               most 256 tiles per menu (8 KB buffer): extra tiles are merged.
   skull       M_SKULL1/2 -> 16x16, OBJ palette 0
-  rlfont      in-game message font from STCFN033-090, cartridge font colours
+  (the in-game message font, rlfont, is always the cartridge's)
   --textfont      also the start screen/credits/end-text font (TextFont.def0)
                   from STCFN033-095; lower case drawn as capitals
   --intermission  also the Episode 1-3 score screens from WIMAP0-2 (ScoreE<n>)
@@ -32,7 +32,7 @@ are fixed in rlmenus.asm).  Built by convert:
 usage: wad2art.py learn   --data DATA
        wad2art.py convert --data DATA --wad DOOM.WAD [--wad PWAD] [--textfont] [--intermission | --interpic]
                           [--level-names] [--episodes N] [--title PNG] [--order LUMP]
-                          [--cart skill,episode,skull,font,textfont]
+                          [--cart skill,episode,skull,textfont]
        wad2art.py compare --data DATA [--png DIR]
        wad2art.py restore --data DATA
 """
@@ -54,7 +54,7 @@ FILES = ['COMP/' + n for n in (
     'SaveMenu.map0', 'LoadMenu.map0', 'menus.inc', 'MenuSkulls.def0')] + ['ART/rlfont.def0']
 CART_ITEMS = {'skill': ['COMP/SkillMenu.def0', 'COMP/SkillMenu.map0'],          # for --cart
               'episode': ['COMP/EpisodeMenu.def0', 'COMP/EpisodeMenu.map0'],
-              'skull': ['COMP/MenuSkulls.def0'], 'font': ['ART/rlfont.def0'],
+              'skull': ['COMP/MenuSkulls.def0'],
               'textfont': ['COMP/TextFont.def0']}
 SCOREFILES = lambda ep: ['COMP/ScoreE%d.def.0' % ep, 'COMP/ScoreE%d.def.1' % ep, 'COMP/ScoreE%d.map0' % ep,
                          'ART/ScoreE%d.rgb' % ep]           # (--intermission / --interpic)
@@ -656,28 +656,12 @@ def convert(a):
         put(f, bytes(out))
         log('text font  STCFN033-095 from the WAD (lower case as capitals)')
 
-    # --- message font: STCFN033-090 in the cartridge font's colours
-    old = open(os.path.join(keep, 'ART', 'rlfont.def0'), 'rb').read()
-    cand = sorted(set(old) - {0})
-    fcols = cg[np.array(cand)]
-    out = bytearray(64)                                  # char 32: blank
-    for ch in range(33, 91):
-        t = np.zeros((8, 8), np.uint8)
-        d = wa.get('STCFN%03d' % ch)
-        if d:
-            g = WadArt.patch(d)[:8, :8]
-            m = g >= 0
-            q = nearest(wa.palette[np.where(m, g, 0)], cand, fcols)
-            t[:g.shape[0], :g.shape[1]] = np.where(m, q, 0)
-        else:
-            t = np.frombuffer(old[64 * (ch - 32):64 * (ch - 31)], np.uint8).reshape(8, 8)
-        out += t.tobytes()
-    put('ART/rlfont.def0', bytes(out), raw=True)
+    # (the in-game message font, ART/rlfont.def0, stays the cartridge's)
 
     for k, (n, mg, kept) in report.items():
         log('%-11s %4d tiles%s%s' % (k, n, ', %d merged to fit 256' % mg if mg else '',
                                      ', from the cartridge: ' + ', '.join(kept) if kept else ''))
-    log('title       quantised to 7 palettes (mean squared error %.0f), skull and message font from the WAD' % err)
+    log('title       quantised to 7 palettes (mean squared error %.0f), skull from the WAD' % err)
 
     # --- --cart ITEM,...: keep the cartridge's version of these
     for item in filter(None, (a.cart or '').split(',')):

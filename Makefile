@@ -110,7 +110,7 @@ swset:
 	$(PYTHON) tools/mk2mb.py shareware --wad "$(WAD)"
 	$(PYTHON) tools/wad2gfx.py convert --data data --wad "$(WAD)" $(SWMASKED) --drop-unused
 	@test -e data/wad2art.json || $(PYTHON) tools/wad2art.py learn --data data
-	$(PYTHON) tools/wad2art.py convert --data data --wad "$(WAD)" --intermission --level-names --title tools/title/TITLE.png --order HELP2 --cart skill,episode,skull,font,textfont
+	$(PYTHON) tools/wad2art.py convert --data data --wad "$(WAD)" --intermission --level-names --title tools/title/TITLE.png --order HELP2 --cart skill,episode,skull,textfont
 	$(MENUS)
 	$(PYTHON) tools/wad2soundfx.py convert --data data --wad "$(WAD)" --drop-missing
 	$(PYTHON) tools/wad2cut.py --data data --wad "$(WAD)" --weapons Fist,Pistol,ShotGun,ChainSaw,ChainGun,Rocket

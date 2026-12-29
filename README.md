@@ -59,7 +59,7 @@ behind these targets, and how to convert or restore single parts, are in
 * **The Ultimate DOOM cartridge's** controls (circle strafing, walking,
   quicker turning), title menu (New Game / Load Game) with its sounds,
   screen melt and rumble (LRG rumble controller), and
-  its cheats, entered in the pause menu (*Cheats*).
+  its cheats, entered in the pause menu, and a level select cheat (*Cheats*).
 * **Save games:** three slots in battery-backed RAM.
 * **As on the PC:** falling, Nightmare (respawning, fast monsters, double
   ammo), a start screen like the PC's start-up log, joypad plus mouse.
@@ -100,15 +100,16 @@ Compared with the two cartridges:
 ## Cheats
 
 The three cheats of The Ultimate DOOM cartridge, with its button sequences,
-entered in the pause menu: they do nothing while playing, and take effect
-when the game goes on. Press each button on its own; a wrong one starts that
-cheat over.
+and a level select, entered in the pause menu: they do nothing while playing,
+and take effect when the game goes on. Press each button on its own; a wrong
+one starts that cheat over.
 
 | Buttons | Cheat |
 |---|---|
 | R, A, Down ×5, A, L | full ammo, every weapon and key, 200% armor, at least 100% health |
 | L, Right, Right, Down ×5, Left, Left, Down ×4 | invulnerability for 60 seconds |
 | Right, Right, Down, Down, Left ×4, twice | the whole map and the monsters on it, for this level |
+| Up, Up, Down, Down, Left, Right, Left, Right, R, L | level select: the pause menu gets *Which Level?* until the console is reset; Up/Down picks a level (Left/Right: nine at a time), A goes there with the current health, armor, weapons, ammo and skill (not while dead) |
 
 ## DOOM II, TNT and Plutonia
 

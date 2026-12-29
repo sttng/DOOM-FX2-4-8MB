@@ -12,6 +12,8 @@ mkdir -p build/gen	# (the logs; generated: build/gen/MUSIC_D.C)
 [ -f src/buildid.inc ] || echo '!BUILDID = $00000000' > src/buildid.inc
 # the title menus from tools/menus/Title*.png and the data set's slot menu (into data/)
 python3 tools/titlemenus.py --data data > build/titlemenus.log
+# the pause menu with Which Level? (the level select cheat) and its level select (after menus.py retouch)
+python3 tools/menus.py ls --data data > build/menusls.log
 # the start screen's text: the PC start-up log of the data set's WAD
 python3 tools/startscreen.py --data data > build/startscreen.log
 # the music chunks in pieces of at most 32 KB, one page each

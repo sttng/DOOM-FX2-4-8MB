@@ -47,6 +47,15 @@ EpisodeMenu.png in the PNG directory, if there is one, patches the converted
 episode menu the same way.  The other menus and the title stay as they are.
 
   python3 tools/menus.py retouch [--data DATA] [--png tools/menus]
+ls: the pause menu after the level select cheat (tools/build.sh, every build):
+the data set's pause menu with "Which Level?" (dm letters) after Load Game, the
+eight lines evenly spaced; and the level select menu (LevelMenu: "Which
+Level?", the level line in the slot font written by the game).  Writes
+PauseMenuLS.def0/.map0, menusls.inc (the lines' cursor y, the tiles around the
+On/Off glyphs per On/Off combination), LevelMenu.def0/.map0 to
+DATA/RLDATA/COMP.
+
+  python3 tools/menus.py ls [--data DATA]
 """
 import argparse, os, shutil, struct, sys
 import numpy as np
@@ -381,6 +390,200 @@ def retouch(data, pngdir):
         n = patch((('EpisodeMenu', 'EpisodeMenu'),), out, out, pal, pngdir)
         print('menus retouch: episode menu from %s (%d tiles changed)' % (pngdir, n))
 
+# ---------------------------------------------------------------- letters
+# "Which Level?" (ls: the pause menu after the level select cheat, its level select).
+# Letters of the cartridge menus (SkillMenu "Choose Skill Level:", "I'm too young
+# to die", ...; EpisodeMenu "Which Episode?", ...; the cartridge-style PauseMenu
+# "New Game"): (menu, its line's top row, bright core columns x0..x1 exclusive);
+# a letter is the core +-1 outline column, 12 rows.
+DM_LETTERS = {
+    'C': ('S', 0, 42, 50), 'h': ('E', 4, 70, 78), 'o': ('S', 0, 60, 68), 'p': ('S', 48, 109, 118),
+    'e': ('S', 0, 87, 95), 'r': ('S', 63, 66, 76), 'a': ('S', 63, 76, 85), 't': ('S', 48, 145, 151),
+    'i': ('S', 0, 119, 122), 'v': ('S', 0, 161, 169), 'D': ('E', 26, 169, 179), 'm': ('S', 48, 85, 96),
+    'c': ('E', 4, 83, 89), 'N': ('P', 17, 61, 71), 'n': ('S', 33, 76, 86), 's': ('S', 0, 78, 86),
+    'W': ('E', 4, 57, 69), 'L': ('S', 0, 142, 150), 'l': ('S', 0, 178, 183), '?': ('E', 4, 164, 172),
+    ':': ('S', 0, 184, 190), 'S': ('S', 0, 99, 109), 'u': ('S', 33, 156, 166), 'g': ('S', 33, 167, 176),
+    'y': ('S', 48, 153, 160), 'M': ('P', 63, 62, 72),
+}
+# 'P' (the cartridge menus have none): 'p' two lines taller, as the capitals are (a line of
+# its bowl and of its stem doubled)
+DM_P_ROWS = (2, 3, 4, 4, 5, 6, 7, 8, 9, 9, 10, 11)
+DM_X = 61                  # the lines' left edge (as the pause menu's)
+DM_TOPS = (2, 20, 35)      # title, item 0, item 1 (skull y: top + 54, rlmenus.asm)
+LEVEL_ROW, LEVEL_COL = 3, 6    # the level select's line (slot font, written by rlmenus.asm)
+
+
+def dm_art(data):
+    """the cartridge menus the dm letters come from (DATA/RLART.fx3/COMP; else
+    DATA/RLDATA/COMP): (that directory, {'S','E','P': image}, word(img, y, x, text))"""
+    out = os.path.join(data, 'RLDATA', 'COMP')
+    src = os.path.join(data, 'RLART.fx3', 'COMP')
+    if not os.path.isdir(src):
+        src = out
+    art = {k: load_menu(src, n)[0] for k, n in (('S', 'SkillMenu'), ('E', 'EpisodeMenu'), ('P', 'PauseMenu'))}
+    assert art['S'].shape[1] == art['E'].shape[1] == art['P'].shape[1] == 256
+
+    def glyph(ch):
+        if ch == 'P':
+            return glyph('p')[list(DM_P_ROWS)]
+        m, y, a, b = DM_LETTERS[ch]
+        g = art[m][y:y + 12, a - 1:b + 1]
+        assert np.isin(g, (5, 6, 7)).any(), 'menus.py dm: no letter %r in %s' % (ch, m)
+        return g
+
+    def word(img, y, x, text):
+        for ch in text:
+            if ch == ' ':
+                x += 6
+                continue
+            g = glyph(ch)
+            blit(img, g, x, y)
+            x += g.shape[1] - 2
+        return x
+    return src, art, word
+
+
+def level_menu(data, word):
+    """LevelMenu.def0 (SlotMenu.def0's tiles first: the slot font) and LevelMenu.map0:
+    "Which Level?" (the level line in the slot font is written by rlmenus.asm)"""
+    out = os.path.join(data, 'RLDATA', 'COMP')
+    img = np.zeros((14 * 8, 256), np.uint8)
+    word(img, DM_TOPS[0], DM_X, 'Which Level?')
+    slot = sc.decompress(open(os.path.join(out, 'SlotMenu.def0'), 'rb').read())[0]
+    lt = Tiler()
+    lt.tiles = [slot[i:i + 32] for i in range(0, len(slot), 32)]
+    lt.index = {}
+    for i, b in enumerate(lt.tiles):
+        lt.index.setdefault(b, i)
+    assert lt.tiles[0] == bytes(32)
+    lvw = lt.map_image(img)
+    if len(lt.tiles) > 256:
+        sys.exit('LevelMenu.def0: %d tiles (max 256)' % len(lt.tiles))
+    open(os.path.join(out, 'LevelMenu.def0'), 'wb').write(sc.compress(b''.join(lt.tiles)))
+    open(os.path.join(out, 'LevelMenu.map0'), 'wb').write(sc.compress(struct.pack('<%dH' % len(lvw), *lvw)))
+    return len(lt.tiles)
+
+
+# ---------------------------------------------------------------- ls
+# the pause menu after the level select cheat (cheats.asm): "Which Level?" after Load Game.
+# The lines of the data set's pause menu (PauseMenu.def0/.map0, after retouch) and "Which
+# Level?" (the dm letters) evenly spaced; the tiles around the On/Off glyphs are drawn for
+# all three toggles at once, one set per On/Off combination (menusls.inc, rlmenus.asm
+# _RLMenuToggleLS: glyphs of two lines can share a tile row).
+LS_CURSOR = 54             # cursor y: line top + 54 (rlmenus.asm _RLMainMenuLSData)
+
+
+def bands(img):
+    """(top, bottom+1) of each run of rows with pixels"""
+    rows = img.any(1)
+    out, y = [], 0
+    while y < len(rows):
+        if rows[y]:
+            y0 = y
+            while y < len(rows) and rows[y]:
+                y += 1
+            out.append((y0, y))
+        y += 1
+    return out
+
+
+def ls(data):
+    out = os.path.join(data, 'RLDATA', 'COMP')
+    P, _, _ = load_menu(out, 'PauseMenu')
+    d = sc.decompress(open(os.path.join(out, 'PauseMenu.def0'), 'rb').read())[0]
+    val = {}
+    for l in open(os.path.join(out, 'menus.inc')):
+        l = l.split(';')[0]
+        if l.startswith('!MENUTOG_') and '=' in l:
+            k, v = l.split('=')
+            v = v.strip()
+            val[k.strip()[9:]] = int(v[1:], 16) if v.startswith('$') else eval(v)
+    rows = P.shape[0]
+    # the On/Off glyphs (3x2 tiles each) and where the pause menu draws them
+    def entry_tile(e):
+        t = decode_tile(d, 32 * (e & 0x3FF), 4) if e else np.zeros((8, 8), np.uint8)
+        t = t[:, ::-1] if e & 0x4000 else t
+        return t[::-1] if e & 0x8000 else t
+    glyph = {}
+    for st in ('off', 'on'):
+        g = np.zeros((16, 24), np.uint8)
+        for r in range(2):
+            for c in range(3):
+                g[r * 8:r * 8 + 8, c * 8:c * 8 + 8] = entry_tile(val.get('%s%d%d' % (st, r, c), 0))
+        glyph[st] = g
+    tog = [(val[k] // 32 * 8, val[k] % 32) for k in ('MUSIC', 'SOUNDS', 'RUMBLE')]   # (block top row, column)
+    S = P.copy()
+    for by, bc in tog:                                   # the static lines without the glyphs
+        S[by:by + 16, bc * 8:bc * 8 + 24] = 0
+    b = bands(S)
+    if len(b) != 7:
+        sys.exit('menus.py ls: PauseMenu has %d lines (7 expected)' % len(b))
+    src, art, word = dm_art(data)
+    W = np.zeros_like(P)
+    word(W, 0, DM_X, 'Which Level?')
+    wb = bands(W)[0]
+    # the eight lines evenly spaced; the On/Off glyphs as far below their line's top as on
+    # the pause menu
+    lines = [(S, y0, y1) for y0, y1 in b[:4]] + [(W, wb[0], wb[1])] + [(S, y0, y1) for y0, y1 in b[4:]]
+    hmax = max(y1 - y0 for _, y0, y1 in lines)
+    pitch = (rows - hmax) // 7
+    t0 = (rows - (7 * pitch + hmax)) // 2
+    L = np.zeros_like(P)
+    tops = []
+    for i, (img, y0, y1) in enumerate(lines):
+        y = t0 + i * pitch
+        L[y:y + y1 - y0] = np.maximum(L[y:y + y1 - y0], img[y0:y1])
+        tops.append(y)
+    t = Tiler()
+    lw = t.map_image(L)
+    # the tiles around the On/Off glyphs, for each of the 8 On/Off combinations
+    nrow = rows // 8
+    gw = max((np.nonzero(g.any(0))[0].max() + 1) if g.any() else 0 for g in glyph.values())
+    ncol = max(1, -(-gw // 8))                           # the glyph's tile columns (2: the third blank)
+    gpos, cells = [], []
+    for i, (by, bc) in enumerate(tog):
+        gy = tops[5 + i] + (by - b[4 + i][0])
+        gpos.append((gy, bc))
+        for r in range(gy // 8, (gy + 15) // 8 + 1):
+            for c in range(ncol):
+                if r < nrow and (r, bc + c) not in cells:
+                    cells.append((r, bc + c))
+    combos = []
+    for k in range(8):                                   # bit 0 Music, 1 Sounds, 2 Rumble: On
+        img = L.copy()
+        for i, (gy, bc) in enumerate(gpos):
+            g = glyph['on' if k >> i & 1 else 'off']
+            for yy in range(16):
+                y = gy + yy
+                if g[yy].any():
+                    if y >= rows:
+                        sys.exit('menus.py ls: an On/Off glyph below the menu')
+                    row = img[y, bc * 8:bc * 8 + 24]
+                    img[y, bc * 8:bc * 8 + 24] = np.where(g[yy] > 0, g[yy], row)
+        e = []
+        for r, c in cells:
+            n = t.add(img[r * 8:r * 8 + 8, c * 8:c * 8 + 8])
+            e.append(0 if n == 0 else n | (PAL << 10) | PRIO)
+        combos.append(e)
+    if len(t.tiles) > 256:
+        sys.exit('PauseMenuLS.def0: %d tiles (max 256)' % len(t.tiles))
+    open(os.path.join(out, 'PauseMenuLS.def0'), 'wb').write(sc.compress(b''.join(t.tiles)))
+    open(os.path.join(out, 'PauseMenuLS.map0'), 'wb').write(sc.compress(struct.pack('<%dH' % len(lw), *lw)))
+    inc = ['; generated by tools/menus.py ls -- do not edit']
+    for i, y in enumerate(tops):
+        inc.append('!PAUSELS_Y%d = %d\t; line %d: cursor y' % (i, y + LS_CURSOR, i))
+    inc.append("!PAUSELS_NCELLS = %d\t; the On/Off glyphs' tiles" % len(cells))
+    inc.append('macro lstoggle_cells()\t; their map positions (menu rows)')
+    inc.append('\tdw ' + ','.join('%d' % (r * 32 + c) for r, c in cells))
+    inc.append('endmacro')
+    inc.append('macro lstoggle_tiles()\t; per combination (bit 0 Music, 1 Sounds, 2 Rumble: On) the tiles')
+    for e in combos:
+        inc.append('\tdw ' + ','.join('$%04X' % v for v in e))
+    inc.append('endmacro')
+    open(os.path.join(out, 'menusls.inc'), 'w').write('\n'.join(inc) + '\n')
+    print('menus ls: pause menu with Which Level? %d tiles, lines at %s (every %d rows), On/Off %d tiles'
+          % (len(t.tiles), tops, pitch, len(cells)))
+
 
 def main():
     ap = argparse.ArgumentParser(description='the pause, save and load menus')
@@ -390,9 +593,14 @@ def main():
     r = sub.add_parser('retouch', help='put in the hand-retouched tools/menus/*.png')
     r.add_argument('--data', default=os.path.join(HERE, '..', 'data'))
     r.add_argument('--png', default=os.path.join(HERE, 'menus'))
+    l = sub.add_parser('ls', help='the pause menu with Which Level? (the level select cheat) and its level select menu (tools/build.sh)')
+    l.add_argument('--data', default=os.path.join(HERE, '..', 'data'))
     a = ap.parse_args()
     if a.cmd == 'build':
         build(a.data, a.wad, a.png)
+    elif a.cmd == 'ls':
+        ls(a.data)
+        level_menu(a.data, dm_art(a.data)[2])
     else:
         retouch(a.data, a.png)
 

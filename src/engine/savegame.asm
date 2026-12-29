@@ -517,6 +517,20 @@ SaveSlotText:
 .used:
 	lda.l SAVEBASE+8+2,x	; level
 	and.w #$00FF
+	bra _SaveLevelText
+;
+;	.A = level: its text ("E1M3 TOXIN REFINERY") into SaveText (the level
+;	select cheat's level select, rlmenus.asm)
+;
+LevelText:
+	php
+	rep #$30		; mode 'AX!'
+	pha
+	lda.w #0
+	sta.l SaveText+26
+	pla
+	and.w #$00FF
+_SaveLevelText:
 	sta.b Temp
 	if !RLMAP07 != 0
 ;	(level n is MAPn+1 -> "MAP01 ")

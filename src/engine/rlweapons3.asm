@@ -10,6 +10,7 @@
 	incsrc "src/include/rage.inc"
 	incsrc "src/include/rle.inc"
 	incsrc "src/include/gsumac.inc"
+	incsrc "src/include/gibs.inc"
 	incsrc "src/include/snes.inc"
 	incsrc "src/include/rlenemies.inc"
 	incsrc "src/include/rlobjects.inc"
@@ -35,7 +36,7 @@
 	!rObj = r12	; Pointer to Current RLObject
 	!rVObj = r9	; Pointer to Current VisibleObject
 
-	%align_pad(10, 16, (_RLFE9200-_RLFireTargetAlign)&$0F)	; align 16,(_RLFE9200-_RLFireTargetAlign)&$0f
+	%align_pad(13, 16, (_RLFE9200-_RLFireTargetAlign)&$0F)	; align 16,(_RLFE9200-_RLFireTargetAlign)&$0f
 ;
 ;	>>>   FINISHED CREATING TARGET LIST   <<<
 ;
@@ -1045,9 +1046,44 @@ _RLFG7000:
 ;
 ;	>>>   DAMAGE TARGET RLOBJECT   <<<
 ;
+	if !RLGIBS != 0
+	iwt r0,#((16<<8)|7)	; (this port) Gibs: not by this hit (NoGib, rlmobjects3.asm
+;	with	r0				;  _RLDO2000) unless it is the berserk fist's
+	sub !rDamage
+	beq _RLFG7400
+	nop
+	ibt r0,#1
+_RLFG7400:
+	sm (NoGib&$FFFF),r0
+	if useMULTIPLAYER == 0	; A gib's push: from the player
+	lm r0,((PlayerObject+rloX+2)&$FFFF)
+	sm (PushX&$FFFF),r0
+	lm r0,((PlayerObject+rloY+2)&$FFFF)
+	sm (PushY&$FFFF),r0
+	else
+	lms r0,(MPPlayerObject&$FFFF)
+;	with	r0
+	add #8	; rloX+2
+;	to	r0
+	ldw (r0)
+	sm (PushX&$FFFF),r0
+	lms r0,(MPPlayerObject&$FFFF)
+;	with	r0
+	add #12	; rloY+2
+	assert rloX+2 == 8 && rloY+2 == 12
+;	to	r0
+	ldw (r0)
+	sm (PushY&$FFFF),r0
+	endif
+	endif
 	link #4
 	iwt r15,#lo16(_RLDamageObjectMR)
 	nop
+	if !RLGIBS != 0
+;	with	r0
+	sub r0
+	sm (NoGib&$FFFF),r0
+	endif
 	ibt r0,#sawful_eff	; (this port) The chainsaw hit: its hitting sound (PC DSSAWHIT)
 ;	with	r0
 	sub !rSoundEffect

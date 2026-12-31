@@ -339,13 +339,14 @@ _RIUSS200:
 _RIUSS500:
 	lda.w SoundQueueVol	; Volume already sent?
 	bne _RIUSS550	; Yes
+	jsr.w _RIUSSExtra	; (this port) volume of an extra effect number
 	lda.w #DCOM_SET_NEXT_EFFECT_VOL	; VOLUME LEVEL
 	jsl.l _SendDriverCommandQuick
 	bcs _RIUSS800	; TimeOut!  Don't Empty from Queue!
 	inc.w SoundQueueVol
 _RIUSS550:
 	ldx.b SoundQueueI
-	ldy.w SoundQueue+rlserEffect,x	; EFFECT NUMBER
+	jsr.w _RIUSSEffect	; EFFECT NUMBER (this port: of an extra one, its record's)
 	lda.w #DCOM_START_EFFECT
 	jsl.l _SendDriverCommandQuick
 	bcs _RIUSS800	; TimeOut!  Don't Empty from Queue!
@@ -372,6 +373,43 @@ _RIUSS800:
 ;	>>>   ALL SOUNDEFFECTS HANDLED   <<<
 ;
 _RIUSS900:
+	rts
+
+;
+;	(this port) An extra effect number (rlsound.inc TurboExtraFirst: the DOOM
+;	II monster sounds, d2sfx.inc) plays with one effect record at all
+;	distances.  _RIUSSExtra: its volume (Y = volume | effect << 8) goes down
+;	as the cartridge's quieter records' did (a quarter below the $80 distance
+;	step, half below $D0: rlsound3.asm).  _RIUSSEffect: Y = the effect number
+;	of the queue entry at X, an extra one's record TurboExtraEffect.
+;	mode 'AX'; A.
+;
+_RIUSSExtra:
+	cpy.w #(TurboExtraFirst<<8)	; Extra effect number?
+	bcc ._r	; No
+	tya
+	and.w #$00FF	; Volume
+	cmp.w #$80
+	bcs ._mid
+	lsr a
+	lsr a
+	bra ._set
+._mid:
+	cmp.w #$D0
+	bcs ._set
+	lsr a
+._set:
+	tay
+._r:
+	rts
+_RIUSSEffect:
+	lda.w SoundQueue+rlserEffect,x
+	and.w #$00FF
+	cmp.w #TurboExtraFirst
+	bcc ._e
+	lda.w #TurboExtraEffect
+._e:
+	tay
 	rts
 
 
@@ -535,7 +573,18 @@ _RIUSQ7300:
 _RIUSQ7500:
 	lda.b #rlsetfPlaying	; ReStart PlayCycle
 	sta.w TSounds+rlsetFlags,x
+;
+;	(this port) A BWave several sounds share (TurboSharedBWave) may point at
+;	another slot by now: set it to this slot again before the start.
+;
+	lda.w TSounds+rlsetBWave,x	; Shared BWave?
+	cmp.b #TurboSharedBWave
 	rep #$20		; mode 'A!'
+	bne _RIUSQ8000	; No
+	txa	; Queue TurboSound Initialization
+	ora.w #$8000
+	jsr.w _RLIRQQueueSound
+	bcs _RIUSQ9000	; Queue Full!
 ;
 ;	* * * * * * *       QUEUE A REGULAR SOUNDEFFECT       * * * * * * *
 ;

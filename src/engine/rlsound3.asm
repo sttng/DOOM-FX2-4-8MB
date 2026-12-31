@@ -12,9 +12,11 @@
 	incsrc "src/include/gsumac.inc"
 	incsrc "src/include/rlsound.inc"
 	incsrc "src/include/music.inc"
+	incsrc "src/include/d2sfx.inc"
+	incsrc "src/include/gibs.inc"
 
 
-	%section(ENGINE_GSUCODE)
+	%section(ENGINE_GSUDATA)	; (this port) out of FX code bank 0 (read with ROMB = bank(_RLSoundEffects))
 	arch superfx
 
 
@@ -317,4 +319,35 @@ sxVileRaise:
 	db vileraise2_eff
 	db $FF
 	db vileraise_eff
+	endif
+	if !RLGIBS != 0
+sxSlop:
+	db $80	; Gibs (DSSLOP, gibs.inc): the loud record from $80 on (the
+	db vileraise2_eff	;  arch-vile's raise: from $D0)
+	db $FF
+	db vileraise_eff
+	endif
+	if !RLDOOM2MONSTERS != 0
+;
+;	>>>   DOOM II MONSTERS' OWN SOUNDS (THIS PORT: d2sfx.inc)   <<<
+;
+	%d2sfxrecord(WolfSSAwake, !D2SFX_SSSIT)
+	%d2sfxrecord(WolfSSDie, !D2SFX_SSDTH)
+	%d2sfxrecord(HellKnightAwake, !D2SFX_KNTSIT)
+	%d2sfxrecord(HellKnightDie, !D2SFX_KNTDTH)
+	%d2sfxrecord(ArachnotronAwake, !D2SFX_BSPSIT)
+	%d2sfxrecord(ArachnotronDie, !D2SFX_BSPDTH)
+	%d2sfxrecord(MancubusAwake, !D2SFX_MANSIT)
+	%d2sfxrecord(MancubusDamage, !D2SFX_MNPAIN)
+	%d2sfxrecord(MancubusDie, !D2SFX_MANDTH)
+	%d2sfxrecord(RevenantAwake, !D2SFX_SKESIT)
+	%d2sfxrecord(RevenantDie, !D2SFX_SKEDTH)
+	%d2sfxrecord(PainElementalAwake, !D2SFX_PESIT)
+	%d2sfxrecord(PainElementalDamage, !D2SFX_PEPAIN)
+	%d2sfxrecord(PainElementalDie, !D2SFX_PEDTH)
+	%d2sfxrecord(ArchVileAwake, !D2SFX_VILSIT)
+	%d2sfxrecord(ArchVileDamage, !D2SFX_VIPAIN)
+	%d2sfxrecord(ArchVileDie, !D2SFX_VILDTH)
+	%d2sfxrecord(KeenDamage, !D2SFX_KEENPN)
+	%d2sfxrecord(KeenDie, !D2SFX_KEENDT)
 	endif

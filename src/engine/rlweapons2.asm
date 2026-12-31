@@ -665,6 +665,7 @@ _RLWeaponNull:
 ;
 ;	* * * * * * *       WEAPONS DATA TABLE       * * * * * * *
 ;
+	%section(ENGINE_GSUDATA)	; (this port) the weapon tables, out of FX code bank 0 (read with ROMB = bank(WeaponsData))
 WeaponsData:
 wFistData:
 	dw lo16(wsFISTUP)	; FIST

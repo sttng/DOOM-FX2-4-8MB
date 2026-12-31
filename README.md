@@ -61,8 +61,13 @@ behind these targets, and how to convert or restore single parts, are in
   screen melt and rumble (LRG rumble controller), and
   its cheats, entered in the pause menu, and a level select cheat (*Cheats*).
 * **Save games:** three slots in battery-backed RAM.
-* **As on the PC:** falling, Nightmare (respawning, fast monsters, double
-  ammo), a start screen like the PC's start-up log, joypad plus mouse.
+* **As on the PC:** falling (riding lowering floors and lifts, turning in the
+  air), lines that open or rise when shot (bullets, fist, chainsaw), shotgun
+  pellets (7, the super shotgun 20, each to the closest monster in its way:
+  one shot hits several monsters, fewer pellets reach a far one; the pattern
+  follows the aimed monster by up to 7 degrees, for the joypad), Nightmare
+  (respawning, fast monsters, double ammo), a start screen like the PC's
+  start-up log, joypad plus mouse.
 * **Gibs** as on the PC: a zombieman, shotgun guy or imp (DOOM II, TNT,
   Plutonia: also a chaingunner or Wolfenstein SS) killed by a hit that takes
   its health below minus its full health bursts, with the PC's frames and
@@ -101,8 +106,11 @@ Compared with the two cartridges:
   from both sides; every monster of a level is created (the original had 100
   slots, its own levels need up to 162); a Cyberdemon killed outside E2M8 no
   longer writes a stray value to RAM.
-* Changed from The Ultimate DOOM cartridge: E4M6 and E4M8 go on after the
-  boss dies, as on the PC (the tagged doors open, the floor lowers).
+* Changed from The Ultimate DOOM cartridge: E4M6 and E4M8 go on after the boss
+  dies, as on the PC (the tagged doors open, the floor lowers). Floors that
+  rise by their shortest lower texture rise 72 on E2M2, E3M2 and E4M7, as on
+  the PC (the cartridge: 64), and E2M5's floor that is lowered while level
+  with its highest neighbour stays (the cartridge raised it by 8).
 
 ## Cheats
 

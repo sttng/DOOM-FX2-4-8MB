@@ -34,12 +34,19 @@ make wadsfx    WAD=DOOM.WAD [FULL=1]                            # make fx3sfx
 * **Levels** (`wad2rl.py`, `wadlevels.py`): a port of Sculptured's RIPDOOM
   level converter. The BSP comes from the WAD; FACES, LINES, SECTORS, OBJECTS,
   BLOCKMAP and the door/stair/floor/lift lists are built as RIPDOOM did. Line
-  types the engine has no code for are cleared. WAD texture names map to the
-  cartridge's walls and floor colours. The visibility table (REJECT) is
-  computed with 2D portal flow (`rlpvs.py`): it must never hide a visible
-  sector, and it is much tighter than the WAD's. Converted maps match the FX3
-  levels to 98–100 % in every field (`wad2rl.py compare`) except the upper
-  and lower textures of two-sided lines (42 % and 49 %).
+  types the engine has no code for are cleared. Where a floor ends is worked
+  out as the PC does (`Converter.height`), where RIPDOOM's rules differ: a
+  rise by the shortest lower texture takes the WAD's texture heights, a side
+  without one counting as the first texture (RIPDOOM: always 64; DOOM II
+  MAP07's exit step rises 16); a floor lowered to its lowest neighbour, or to
+  8 above its highest, stays when it is there already (RIPDOOM moved it up to
+  the neighbour, or up 8); a rise to the next higher floor stays when there is
+  none; line 83 lowers to the highest neighbour (RIPDOOM: the lowest). WAD
+  texture names map to the cartridge's walls and floor colours. The visibility
+  table (REJECT) is computed with 2D portal flow (`rlpvs.py`): it must never
+  hide a visible sector, and it is much tighter than the WAD's. Converted maps
+  match the FX3 levels to 98–100 % in every field (`wad2rl.py compare`) except
+  the upper and lower textures of two-sided lines (42 % and 49 %).
 * **Node rebuilds** (`wadnodes.py`, ZokumBSP at commit `22af6de`): every
   converted map gets new nodes (`-np=b`: node picks that split fewer segs and
   make fewer subsectors; `-nb`: no back side for lines whose back sector is
@@ -145,8 +152,8 @@ MASKEDBANKS=3C` and `MASKEDMAPS` its 20 maps; Plutonia `NAMES=plutonia
 BANK3F= MASKED=65536 MASKEDBANKS=29` and `MASKEDMAPS` its 29 maps. The
 reworked skies: `TNT_SKIES`, `PLUTONIA_SKIES`.
 
-* **Super shotgun** (weapon type 16): 2 shells, wider aim window, its own
-  frames from the WAD; between shotgun and chainsaw in the weapon cycle.
+* **Super shotgun** (weapon type 16): 2 shells, 20 pellets with twice the
+  shotgun's spread (*Shotgun pellets*), its own frames from the WAD; between shotgun and chainsaw in the weapon cycle.
 * **Walls:** a wall set chosen for the maps (`--map-walls`, `wallset.py`):
   252 slots picked by visual likeness to the WAD textures, stored as 2×4
   blocks indexed into per-group 256-block codebooks (wall format 3,
@@ -294,21 +301,67 @@ weapon picture needs a VBlank of its own when it does not fit after a third).
   gib (`rloTObj`/`rloTDistance`, `rloVX`); its state `mosGIB_SLIDE`
   (`_RLMSGibSlide`) queues it as an enemy move, where `_RLEMGib`
   (`rlenemies4.asm`) first turns them into a momentum (damage/8 units a tic,
-  at most 16, away from the source: `_RLGetAngle`, `SinTable`/`CosTable`),
+  at most 11, away from the source: `_RLGetAngle`, `SinTable`/`CosTable`),
   then each frame moves it by momentum × tics (at most 7) against walls and
   with gravity (`_RLMoveXY5`, `_RLMoveObject`) and applies the friction
   (0.90625 a tic: `GibFriction` by VBlanks); it stops below 1/16 unit a tic or
   at a wall. Its animation holds its last frame meanwhile (`_RLMAGibWait`)
   before the death routine takes it out of the process list. A hitscan hit
   (`rlweapons3.asm` `_RLFG7000`) sets `NoGib` for its damage unless it is the
-  berserk fist's: the shotgun's one roll of 32–128 stands for 7 pellets the PC
-  deals one by one, each far below the threshold. The images: page 0 entries
+  berserk fist's; a shotgun's pellets (`_RLFirePellets`, their damage added up
+  for each target) do not gib either: on the PC they are hits of their own,
+  each far below the threshold. The images: page 0 entries
   232–253 (zombieman 7, shotgun guy 7, imp 8; the zombieman's and imp's last
   frames are the cartridge's bloody-mess images), page 1 the chaingunner's 6
   and the SS's 9. The sound effect records (`rlsound3.asm`), the movement
   velocity tables (`rlenemies7.asm`) and the weapon tables (`rlweapons2.asm`
   `WeaponsData` on) are in a section of their own (`ENGINE_GSUDATA`), out of
   FX code bank 0, which had no room left.
+* **Falling** (`rlmobjects3.asm` `_RLMoveObject`, the player): from rest 1
+  unit a tic per tic, as on the PC (`PlayerFallV`; the original engine dropped
+  16 units a twentieth of a second at once). A lowering floor or lift
+  (`rlfloors.asm` `_RLCF1500`) takes the player at its height down with it, as
+  the PC's `P_ThingHeightClip`; the original engine skipped the player there,
+  so he fell behind it and landed every few frames. In the air
+  (`rlplayer2.asm` `_RLP2000`, R5) there is no walking or strafing, but
+  turning, as on the PC (the original engine allowed nothing).
+* **Shoot lines** (`rluse2.asm` `_RLShootLines`, in `ENGINE_GSUDATA`; the PC's
+  `P_LineAttack` and `P_ShootSpecialLine`): a hitscan attack of the player
+  (bullets, fist, chainsaw: `rlweapons3.asm` `_RLFG4000`) triggers each line
+  of type 46 (door opens, stays open), 24 (floor rises to the lowest ceiling)
+  or 47 (to the next floor, with its texture) it crosses, up to the first wall
+  that stops it, or the monster it hits; 2048 units at most, 64 for the fist
+  and chainsaw. A wall: a one-sided line, or a two-sided one whose opening
+  leaves out the shot's height (Z+36, as on the PC; the line that stops the
+  shot is triggered too). In steps of 128 units along the shot, each step's
+  lines come from the blockmap as for Use (`rluse.asm` `_RUXY3000`, each line
+  once a shot); each line's crossing is worked out from its ends in the shot's
+  frame. The lines then go through the Use code (`_URDoorOpen`,
+  `_UFloorOnce`): a switch's texture and sound only on a switch
+  (`rllfShotSwitch`, from the converter's SW textures). The converter keeps
+  these types (`SHOOTTYPES`, flag `rllfShoot`); the original engine had no
+  code for them and cleared them, so DOOM II MAP18's first door, for one, did
+  not open.
+* **Shotgun pellets** (`rlweapons3.asm` `_RLFirePellets`, in `ENGINE_GSUDATA`;
+  the PC's `A_FireShotgun` and `A_FireShotgun2`): 7 pellets, the super shotgun
+  20, each 5 × (1–3) and each on its own way, the difference of two random
+  bytes: ±5.6° or ±11.2°, most near the middle. Here in the view's pixel
+  columns (focal length 128: ±12.5 and ±25 pixels): a pellet's column is the
+  pattern's centre + (difference × spread + 256) / 512, its target the closest
+  one of the shot's target list (`_RLFireTarget`: the monsters and barrels
+  drawn) whose columns (`rlqXs1`..`rlqXs2`) hold it; so one shot hits several
+  targets, a target in front shields the one behind, and fewer pellets reach a
+  far one. The damage is added up for each target (`PelletTargets`, at most
+  10, in the use lines' list) and dealt once (`_RLPelletHit`,
+  `_RLDamageObject`): one pain roll a target and shot, where the PC rolls one
+  a pellet. The pattern's centre is the middle of the aimed target, the guns'
+  pick (the closest target in the ±16-pixel aim window), at most
+  `PelletAssist` (16 pixels, 7°) from the view's: the joypad turns in steps of
+  several degrees; without an aimed target it is the view's centre, as on the
+  PC. Not as on the PC: no vertical spread, a target partly behind a wall
+  takes pellets on all its width, and the shot's lines (*Shoot lines*) are
+  found on the view's centre line only. The cartridge's shotgun gives the
+  closest target in the window one roll of 32 × (1–4).
 * **Time step:** `FPSCount` (VBlanks since the last frame) is at most
   `FPSCountMax` (39), the end of the FX's speed table (`rlmisc.asm`
   `_RLSpeedFPSRatios`); the VBlank count stops at 255 instead of going

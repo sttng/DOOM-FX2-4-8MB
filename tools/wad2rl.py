@@ -134,7 +134,9 @@ def grid_sig(pix, w, h, pal):
 
 def signatures(wad):
     pal = palette(wad)
-    sigs = {'walls': {}, 'flats': {}}
+    # 'heights': every texture's height, 'height0': the first one's (a side without a
+    # lower texture is texture 0 to the PC's raiseToTexture: Converter.height 'RTT')
+    sigs = {'walls': {}, 'flats': {}, 'heights': {}, 'height0': None}
     # flats
     inside = False
     for n, d in wad.lumps:
@@ -161,6 +163,9 @@ def signatures(wad):
             o = struct.unpack_from('<i', t, 4 + 4 * i)[0]
             tn = name8(t[o:o + 8])
             w, h = struct.unpack_from('<hh', t, o + 12)
+            sigs['heights'].setdefault(tn, h)
+            if sigs['height0'] is None:
+                sigs['height0'] = h
             npt = struct.unpack_from('<h', t, o + 20)[0]
             pix = [-1] * (w * h)
             for k in range(npt):
@@ -374,9 +379,14 @@ RAMIMAGE = 0xACC0
 SAMESPECIAL = {0, 1, 2, 3, 4, 5, 7, 8, 11, 12, 13, 16, 17}
 
 FLOORCODE = {5: 'LIC', 9: 'DONUT', 14: 'F32', 18: 'NHEF', 19: 'HEF', 20: 'NHEF', 22: 'NHEF',
-             23: 'LEF', 30: 'F64', 36: 'HEF8', 37: 'LEF', 38: 'LEF', 45: 'HEF', 56: 'LIC8', 58: 'F24',
-             59: 'F24', 60: 'LEF', 65: 'LIC8', 70: 'HEF8', 71: 'HEF8', 82: 'LEF', 83: 'LEF',
-             91: 'LIC', 98: 'HEF8', 101: 'LIC', 102: 'HEF'}
+             23: 'LEF', 30: 'RTT', 36: 'HEF8', 37: 'LEF', 38: 'LEF', 45: 'HEF', 56: 'LIC8', 58: 'F24',
+             59: 'F24', 60: 'LEF', 65: 'LIC8', 70: 'HEF8', 71: 'HEF8', 82: 'LEF', 83: 'HEF',
+             91: 'LIC', 98: 'HEF8', 101: 'LIC', 102: 'HEF',
+             24: 'LIC', 47: 'NHEF'}                  # (shot, rluse2.asm _RLShootLines)
+# lines a hitscan shot triggers (PC P_ShootSpecialLine): 46 door opens, stays open (switch
+# back), 24 floor rises to the lowest ceiling, 47 to the next floor and takes its texture
+# (once); flags rllfShoot ($40 of the high byte), rllfShotSwitch ($40, low byte) on a switch
+SHOOTTYPES = {24, 46, 47}
 LIFTCODE = {10: 'LIFT', 21: 'LIFT', 62: 'LIFT', 88: 'LIFT', 120: 'LIFT', 121: 'LIFT', 122: 'LIFT',
             123: 'LIFT', 87: 'MOVING', 89: 'MOVING'}
 CEILINGCODE = {25, 44, 73, 74, 77}
@@ -784,6 +794,11 @@ class Converter:
                 g |= 0x20
             if f & 0x01:
                 g |= 0x08
+            t = l['type']
+            if t in SHOOTTYPES and l['tag'] and any(
+                    m.sides[sd][k].startswith('SW') for sd in (l['right'], l['left']) if sd >= 0
+                    for k in ('upper', 'mid', 'lower')):
+                g |= 0x40                       # rllfShotSwitch: its switch sound
             r[4] = g
             g2 = 0
             if l['left'] >= 0:
@@ -794,7 +809,10 @@ class Converter:
                     g2 |= 2
             t = l['type']
             if t not in (0, 0xFFFF):
-                if t in FX3LINETYPEFLAGS:
+                if t in SHOOTTYPES:
+                    if l['tag']:
+                        g2 |= 0x40              # rllfShoot
+                elif t in FX3LINETYPEFLAGS:
                     g2 |= FX3LINETYPEFLAGS[t]
                 elif t < len(WADLINETYPEFLAGS):
                     g2 |= WADLINETYPEFLAGS[t]
@@ -1136,14 +1154,39 @@ class Converter:
         model = s
         if code in ('F24', 'F32', 'F64'):
             return sc[s]['floor'] + int(code[1:]), s
+        if code == 'RTT':
+            # PC raiseToTexture (p_floor.c): by the shortest lower texture of the sector's
+            # two-sided lines, both sides; a side without one counts as texture 0 (DOOM:
+            # AASTINKY, 72 high; DOOM II: AASHITTY, 64).  DOOM II MAP07's exit step: STEP1, 16.
+            hs = (self.sigs or {}).get('heights') or {}
+            h0 = (self.sigs or {}).get('height0')
+            rise = None
+            for l in m.lines:
+                if not l['flags'] & 4 or l['left'] < 0 or l['right'] < 0:
+                    continue
+                if s not in (m.sec(l['left']), m.sec(l['right'])):
+                    continue
+                for k in ('right', 'left'):
+                    n = m.sides[l[k]]['lower']
+                    h = h0 if n.startswith('-') or not n else hs.get(n, h0)
+                    if h is not None and (rise is None or h < rise):
+                        rise = h
+            if rise is None:
+                self.warn('sector %d: no lower texture height for "raise by shortest lower texture": 64' % s)
+                rise = 64
+            return sc[s]['floor'] + rise, s
         if code in ('HEF', 'HEF8'):
             h = -0x80000000
             for o in self.neighbours(s):
                 if sc[o]['floor'] > h:
                     h, model = sc[o]['floor'], o
-            return h + (8 if code == 'HEF8' else 0), model
+            # (PC turboLower: 8 above the highest neighbour floor, but a floor that is at
+            #  that height stays: DOOM E2M5 sector 127, DOOM II MAP28 sector 65 rose by 8)
+            return h + (8 if code == 'HEF8' and h != sc[s]['floor'] else 0), model
         if code == 'LEF':
-            h = 0x7FFFFFFF
+            # (PC P_FindLowestFloorSurrounding starts from the floor itself: with no lower
+            #  neighbour it stays; DOOM II MAP13 sector 139, TNT MAP07 sector 141 rose)
+            h = sc[s]['floor']
             for o in self.neighbours(s):
                 if sc[o]['floor'] <= h:
                     h, model = sc[o]['floor'], o
@@ -1154,6 +1197,8 @@ class Converter:
                 f = sc[o]['floor']
                 if f <= h and f > cur:
                     h, model = f, o
+            if h == 0x7FFFFFFF:                 # none higher: stays (PC P_FindNextHighestFloor;
+                h = cur                         #  was $FFFF, -1: DOOM II MAP08, MAP26, DOOM E4M3)
             return h, model
         if code in ('LIC', 'LIC8'):
             h = sc[s]['ceil']
@@ -1600,7 +1645,7 @@ def main():
     if a.cmd == 'compare':
         rvb = ref_vbase(a.ref)
     ot = object_types(os.path.join(a.src, 'include', 'rlobjects.inc'))
-    supported = engine_line_types(os.path.join(a.src, 'engine'))
+    supported = engine_line_types(os.path.join(a.src, 'engine')) | SHOOTTYPES
     engine_limits(a.src)
     sigs = signatures(wad)
     for spec in maps:

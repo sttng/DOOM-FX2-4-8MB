@@ -10,6 +10,7 @@
 	incsrc "src/include/rage.inc"
 	incsrc "src/include/rle.inc"
 	incsrc "src/include/gsumac.inc"
+	incsrc "src/include/gibs.inc"
 	incsrc "src/include/rlobjects.inc"
 	incsrc "src/include/rlenemies.inc"
 
@@ -27,7 +28,7 @@
 ;
 ;	* * * * * * *       PROJECTILES MOVEMENT       * * * * * * *
 ;
-	%align_pad(4, 16, (_RLPM10000-_RLProjectilesMoveAlign)&$0F)	; align 16,(_RLPM10000-_RLProjectilesMoveAlign)&$0f
+	%align_pad(7, 16, (_RLPM10000-_RLProjectilesMoveAlign)&$0F)	; align 16,(_RLPM10000-_RLProjectilesMoveAlign)&$0f
 ;
 ;	>>>   FINISHED PROJECTILES MOVEMENT   <<<
 ;
@@ -190,6 +191,20 @@ _RLPM5000:
 ;	>>>   DAMAGE THE BLOCKING TARGET OBJECT!   <<<
 ;
 _RLPM6000:
+	if !RLGIBS != 0
+	ibt r0,#(rloX+2)	; (this port) A gib's push: from the projectile
+;	with	r0
+	add !rObj
+;	to	r0
+	ldw (r0)
+	sm (PushX&$FFFF),r0
+	ibt r0,#(rloY+2)
+;	with	r0
+	add !rObj
+;	to	r0
+	ldw (r0)
+	sm (PushY&$FFFF),r0
+	endif
 	ibt r4,#rlmodAttackFarDamage	; Damage Multiplier/Range
 	link #4
 	iwt r15,#lo16(_RLDamageObjectM)

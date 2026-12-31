@@ -14,7 +14,7 @@
 	incsrc "src/include/gsumac.inc"
 
 
-	%section(ENGINE_GSUCODE)
+	%section(ENGINE_GSUDATA)	; (this port) out of FX code bank 0 (read with ROMB = bank(_RLMoveVelocities))
 	arch superfx
 
 

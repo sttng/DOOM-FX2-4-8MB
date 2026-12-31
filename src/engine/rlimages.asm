@@ -27,7 +27,7 @@ RLImagesTable:
 	if !RLDOOM2MONSTERS != 0
 	assert filesize("data/RLDATA/IMAGES/IMAGES.TBL") == 2*(256+inMax1), "IMAGES.TBL lacks the DOOM II image page: wad2gfx.py convert --doom2-monsters"
 	else
-	assert filesize("data/RLDATA/IMAGES/IMAGES.TBL") == 2*inMax, "IMAGES.TBL: not the 232 images of the tags (DOOM II images without RLDOOM2MONSTERS = 1, or a data set made before the barrel-explosion fix: make data)"
+	assert filesize("data/RLDATA/IMAGES/IMAGES.TBL") == 2*inMax, "IMAGES.TBL: not the images of the tags (232, with gibs 254) (DOOM II images without RLDOOM2MONSTERS = 1, or a data set made before the barrel-explosion fix: make data)"
 	endif
 
 

@@ -12,6 +12,7 @@
 	incsrc "src/include/rage.inc"
 	incsrc "src/include/rle.inc"
 	incsrc "src/include/gsumac.inc"
+	incsrc "src/include/gibs.inc"
 	incsrc "src/include/rlenemies.inc"
 	incsrc "src/include/rlobjects.inc"
 
@@ -31,7 +32,7 @@
 ;
 ;	* * * * * * *       REALITY_ENGINE MOVABLE OBJECTS ANIMATION STATE MACHINE       * * * * * * *
 ;
-	%align_pad(1, 16, (_RLMA10000-_RLMAObjectsAlign)&$0F)	; align 16,(_RLMA10000-_RLMAObjectsAlign)&$0f
+	%align_pad(15, 16, (_RLMA10000-_RLMAObjectsAlign)&$0F)	; align 16,(_RLMA10000-_RLMAObjectsAlign)&$0f
 ;
 ;	>>>   FINISHED PROCESSING MOVABLE OBJECTS   <<<
 ;
@@ -857,6 +858,45 @@ _RLMAD2B9:
 ;
 _RLMAPlayerDie:
 	lms r15,(PTRLMAPlayerDie&$FFFF)	; Call Player Death Routine
+	nop
+	endif
+
+
+;
+;	>>>   (THIS PORT) A GIB STILL SLIDING?   <<<
+;
+;	Before a gib animation's death routine: while the push lasts
+;	(rloTObj/rloTDistance, rlenemies4.asm _RLEMGib), its last frame stays
+;	and this command comes again next cycle; the death routine takes the
+;	object out of the process list.
+;
+	if !RLGIBS != 0
+_RLMAGibWait:
+	ibt r0,#rloTObj	; Still moving?
+;	with	r0
+	add !rObj
+	to r1
+	ldw (r0)
+	inc r0
+	inc r0
+;	to	r0
+	ldw (r0)
+;	with	r0
+	or r1
+	bne _RLMAGibWait2	; Yes
+	nop
+	jmp r11	; No: on to the death routine
+	nop
+_RLMAGibWait2:
+	ibt r0,#rloImage	; This frame on
+;	with	r0
+	add !rObj
+	to r4
+	ldb (r0)
+	with r14	; This command again
+	sub #3
+	ibt r1,#1	; Next cycle
+	iwt r15,#lo16(_RLMA6000)
 	nop
 	endif
 

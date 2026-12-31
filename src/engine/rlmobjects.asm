@@ -14,6 +14,7 @@
 	incsrc "src/include/gsumac.inc"
 	incsrc "src/include/rlobjects.inc"
 	incsrc "src/include/rlenemies.inc"
+	incsrc "src/include/gibs.inc"
 
 
 	%section(LEVEL)
@@ -433,6 +434,89 @@ _RLMSEnemyDamage3:
 	iwt r15,#lo16(_RLMSSoundEffect2)
 ;	from	r0				; Save Damage/Death Animation
 	stw (r3)
+
+;
+;	>>>   (THIS PORT) GIBBED?   <<<
+;
+;	First entry of a damage state that has gibs (gibs.inc): a monster killed
+;	below minus its full health (health -1, rlmobjects3.asm _RLDO2000) plays
+;	its xdeath animation (the word after) with DSSLOP (sxSlop, by GibSound),
+;	no longer SOLID nor TARGET (the PC's A_Fall), and slides (mosGIB_SLIDE);
+;	otherwise on to the _RLMSEnemyDamage entry.
+;
+	if !RLGIBS != 0
+_RLMSEnemyGib:
+	ibt r0,#rloHealth	; Get Health
+;	with	r0
+	add !rObj
+;	to	r0
+	ldw (r0)
+	inc r0	; Gibbed (-1)?
+	beq _RLMSEnemyGib2	; Yes
+	nop
+	with r14	; No: skip past the XDEATH data
+	add #2
+	jmp r11
+;	with	r0				; GO STATE
+	sub r0
+_RLMSEnemyGib2:
+	ibt r0,#rloFlags	; Neither SOLID nor TARGET
+;	with	r0
+	add !rObj
+;	to	r0
+	ldw (r0)
+	ibt r1,#(rlpfSolid|rlpfTarget)
+;	with	r0
+	bic r1
+;	from	r0
+	sbk
+	iwt r2,#lo16(mosGIB_SLIDE)	; Then: the push (rlenemies4.asm _RLEMGib)
+	ibt r0,#rloMData	; Sound: GibSound, as an offset in the MObjData
+;	with	r0
+	add !rObj
+;	to	r0
+	ldw (r0)
+	iwt r1,#lo16(GibSound)
+	with r1
+	sub r0
+	ibt r3,#rloState
+	iwt r15,#lo16(_RLMSEnemyDamage2)	; The XDEATH animation
+	nop
+	endif
+
+;
+;	>>>   (THIS PORT) A GIB SLIDING   <<<
+;
+;	While its push lasts (rloTObj/rloTDistance, the momentum), the gib is
+;	queued as an enemy move (rlenemies4.asm _RLEMGib); the state holds.
+;
+	if !RLGIBS != 0
+_RLMSGibSlide:
+	ibt r0,#rloTObj	; Still moving?
+;	with	r0
+	add !rObj
+	to r1
+	ldw (r0)
+	inc r0
+	inc r0
+;	to	r0
+	ldw (r0)
+;	with	r0
+	or r1
+	beq _RLMSGibSlide2	; No
+	nop
+	iwt r0,#lo16(_RLEnemyMovesE-2)	; Move List Full?
+;	with	r0				; @CMP@
+	sub !rEnemyMoves
+	beq _RLMSGibSlide2	; Yes!  Can't Move!
+	from !rObj
+	stw (!rEnemyMoves)
+	inc !rEnemyMoves
+	inc !rEnemyMoves
+_RLMSGibSlide2:
+	iwt r15,#lo16(_RLMS2200)	; Hold this state
+	nop
+	endif
 
 ;
 ;	>>>   PROJECTILE HAS BEEN DAMAGED   <<<

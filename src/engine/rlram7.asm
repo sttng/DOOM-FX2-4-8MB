@@ -603,6 +603,9 @@ RAM7C3End:
 	%section(RAM7C4)
 RAM7C4Start:
 PVSRowBuf:	%ds(32)	; (this port) Visibility row of the player's sector, copied from the level RAM image or the GamePak ROM
+NoGib:	%ds(1*2)	; (this port) 1 while a hit that cannot gib is dealt (rlweapons3.asm, gibs.inc)
+PushX:	%ds(1*2)	; (this port) Where the hit being dealt comes from, for a gib's push (gibs.inc)
+PushY:	%ds(1*2)
 RAM7C4End:
 	assert RAM7C4End-RAM7C4Start <= ((20-RLViewCharY)*64), "RAM7C4 overflows its screen buffer hole"
 

@@ -10,6 +10,7 @@
 	incsrc "src/include/rage.inc"
 	incsrc "src/include/rle.inc"
 	incsrc "src/include/gsumac.inc"
+	incsrc "src/include/gibs.inc"
 	incsrc "src/include/rlobjects.inc"
 	incsrc "src/include/rlenemies.inc"
 
@@ -44,7 +45,7 @@
 ;
 ;	* * * * * * *       RADIUS DAMAGES       * * * * * * *
 ;
-	%align_pad(0, 16, (_RLRD10000-_RLRadiusTargetAlign)&$0F)	; align 16,(_RLRD10000-_RLRadiusTargetAlign)&$0f
+	%align_pad(8, 16, (_RLRD10000-_RLRadiusTargetAlign)&$0F)	; align 16,(_RLRD10000-_RLRadiusTargetAlign)&$0f
 ;
 ;	>>>   FINISHED RADIUS DAMAGES   <<<
 ;
@@ -90,6 +91,10 @@ _RLRD1000:
 	inc !rRadiusDamages
 	inc !rRadiusDamages
 	sms (ENRadiusPtr&$FFFF),!rRadiusDamages	; Save Radius Damages List Index
+	if !RLGIBS != 0
+	sm (PushX&$FFFF),!rObjX	; (this port) A gib's push: from the explosion
+	sm (PushY&$FFFF),!rObjY
+	endif
 	bra _RLRadiusTarget
 	nop
 

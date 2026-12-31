@@ -11,6 +11,7 @@
 	incsrc "src/include/rle.inc"
 	incsrc "src/include/rlobjects.inc"
 	incsrc "src/include/rlimages.inc"
+	incsrc "src/include/d2sfx.inc"
 
 
 	; public _MObjData
@@ -23,6 +24,25 @@
 ;
 
 _MObjData:
+;
+;	(this port) The gibs' sound (rlmobjects.asm _RLMSEnemyGib; gibs.inc)
+;
+	if !RLGIBS != 0
+GibSound:
+	dw lo16(sxSlop)
+;
+;	The gibs' friction per frame by VBlanks (rlenemies4.asm _RLEMGib): the
+;	PC's 0.90625 a tic, 35 tics a second: round(32768*0.90625^(v*35/60)),
+;	at most 32767, v = 0..40
+;
+GibFriction:
+	dw 32767,30939,29213,27583,26043,24590,23218,21922
+	dw 20699,19543,18453,17423,16451,15533,14666,13847
+	dw 13075,12345,11656,11006,10391,9812,9264,8747
+	dw 8259,7798,7363,6952,6564,6198,5852,5525
+	dw 5217,4926,4651,4391,4146,3915,3696,3490
+	dw 3295
+	endif
 ;
 ;	>>>   PLAYER   <<<
 ;
@@ -219,11 +239,11 @@ modWolfSS:
 	dw lo16(mosWOLFSS_DAMAGE)
 	dw 0
 	dw ((3<<8)|3)
-	dw lo16(sxSoldierAwake)
+	dw lo16(!sxWolfSSAwake)
 	dw 0
 	dw lo16(sxSergeantShoot)
 	dw lo16(sxSoldierDamage)
-	dw lo16(sxSoldierDie)
+	dw lo16(!sxWolfSSDie)
 ;
 ;	>>>   HELL KNIGHT (DOOM II)   <<<
 ;
@@ -239,13 +259,14 @@ modHellKnight:
 	dw lo16(mosHELLKNIGHT_DAMAGE)
 	dw ((7<<8)|15)
 	dw 0
-	dw lo16(sxBaronOfHellAwake)
+	dw lo16(!sxHellKnightAwake)
 	dw lo16(sxBaronOfHellFight)
 	dw lo16(sxBaronOfHellLaunch)
 	dw lo16(sxBaronOfHellDamage)
-	dw lo16(sxBaronOfHellDie)
+	dw lo16(!sxHellKnightDie)
 ;
-;	(PC values where the engine allows; sounds from the cartridge's set)
+;	(PC values where the engine allows; the sight, pain and death sounds the WAD's
+;	if the data set has them, else the cartridge's: d2sfx.inc)
 ;
 ;	>>>   ARACHNOTRON (DOOM II)   <<<
 ;
@@ -260,11 +281,11 @@ modArachnotron:
 	dw lo16(mosARACHNOTRON_DAMAGE)
 	dw 0
 	dw 0
-	dw lo16(sxSpiderDemonAwake)
+	dw lo16(!sxArachnotronAwake)
 	dw 0
 	dw lo16(sxPlasmaLaunch)
 	dw lo16(sxDemonDamage)
-	dw lo16(sxSpiderDemonDie)
+	dw lo16(!sxArachnotronDie)
 ;
 ;	>>>   MANCUBUS (DOOM II)   <<<
 ;
@@ -279,11 +300,11 @@ modMancubus:
 	dw lo16(mosMANCUBUS_DAMAGE)
 	dw 0
 	dw 0
-	dw lo16(sxBaronOfHellAwake)
+	dw lo16(!sxMancubusAwake)
 	dw 0
 	dw lo16(sxFireBall1Launch)
-	dw lo16(sxDemonDamage)
-	dw lo16(sxCacoDemonDie)
+	dw lo16(!sxMancubusDamage)
+	dw lo16(!sxMancubusDie)
 ;
 ;	>>>   REVENANT (DOOM II)   <<<
 ;
@@ -298,11 +319,11 @@ modRevenant:
 	dw lo16(mosREVENANT_DAMAGE)
 	dw ((6<<8)|7)
 	dw 0
-	dw lo16(sxSergeantAwake)
+	dw lo16(!sxRevenantAwake)
 	dw lo16(sxTrooperFight)
 	dw lo16(sxMissileLaunch)
-	dw lo16(sxDemonDamage)
-	dw lo16(sxTrooperDie)
+	dw lo16(sxSoldierDamage)	; (PC: the zombieman's pain)
+	dw lo16(!sxRevenantDie)
 ;
 ;	>>>   PAIN ELEMENTAL (DOOM II)   <<<
 ;
@@ -317,11 +338,11 @@ modPainElemental:
 	dw lo16(mosPAINELEMENTAL_DAMAGE)
 	dw 0
 	dw 0
-	dw lo16(sxCacoDemonAwake)
+	dw lo16(!sxPainElementalAwake)
 	dw 0
 	dw lo16(sxLostSoulAwake)
-	dw lo16(sxCacoDemonDamage)
-	dw lo16(sxCacoDemonDie)
+	dw lo16(!sxPainElementalDamage)
+	dw lo16(!sxPainElementalDie)
 ;
 ;	>>>   ARCH-VILE (DOOM II)   <<<
 ;
@@ -337,11 +358,11 @@ modArchVile:
 	dw lo16(mosARCHVILE_DAMAGE)
 	dw 0
 	dw ((20<<8)|0)
-	dw lo16(sxBaronOfHellAwake)
+	dw lo16(!sxArchVileAwake)
 	dw lo16(sxVileRaise)	; (this port: no close attack; a corpse it raises, rlenemies5.asm)
 	dw lo16(sxBarrelExplode)
-	dw lo16(sxDemonDamage)
-	dw lo16(sxBaronOfHellDie)
+	dw lo16(!sxArchVileDamage)
+	dw lo16(!sxArchVileDie)
 ;
 ;	>>>   COMMANDER KEEN (DOOM II)   <<<
 ;
@@ -359,8 +380,8 @@ modKeen:
 	dw 0
 	dw 0
 	dw 0
-	dw lo16(sxSoldierDamage)
-	dw lo16(sxSoldierDie)
+	dw lo16(!sxKeenDamage)
+	dw lo16(!sxKeenDie)
 ;
 ;	>>>   BOSS BRAIN (DOOM II)   <<<
 ;

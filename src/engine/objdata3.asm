@@ -122,7 +122,18 @@ moaSOLDIER_ATTACK:
 	db $80
 	dw lo16(moaSOLDIER_MOVE)
 
+;
+;	(this port) A gib's push (rlmobjects.asm _RLMSGibSlide, gibs.inc)
+;
+	if !RLGIBS != 0
+mosGIB_SLIDE:
+	dw lo16(_RLMSGibSlide)
+	endif
+
 mosSOLDIER_DAMAGE:
+	if !RLGIBS != 0
+	dw lo16(_RLMSEnemyGib),lo16(moaSOLDIER_XDIE)	; (this port) Gibbed?
+	endif
 	dw lo16(_RLMSEnemyDamage),lo16(moaSOLDIER_DAMAGE),lo16(moaSOLDIER_DIE)
 	dw lo16(_RLMSWait)
 	dw lo16(_RLMSState),lo16(mosSOLDIER_MOVE)
@@ -144,6 +155,29 @@ moaSOLDIER_DIE:
 	dw lo16(_RLMASoldierDie)
 	db 1
 	db (inSoldierDie+4)
+	if !RLGIBS != 0
+moaSOLDIER_XDIE:
+	db 8	; O0
+	db (inSoldierXDie+0)
+	db 8	; P0
+	db (inSoldierXDie+1)
+	db 8	; Q0
+	db (inSoldierXDie+2)
+	db 8	; R0
+	db (inSoldierXDie+3)
+	db 8	; S0
+	db (inSoldierXDie+4)
+	db 8	; T0
+	db (inSoldierXDie+5)
+	db 1	; U0
+	db (inSoldierXDie+6)
+	db $81	; (while it slides)
+	dw lo16(_RLMAGibWait)
+	db $81
+	dw lo16(_RLMASoldierDie)
+	db 1
+	db (inSoldierXDie+6)
+	endif
 
 
 ;
@@ -199,6 +233,9 @@ moaSERGEANT_ATTACK:
 	dw lo16(moaSERGEANT_MOVE)
 
 mosSERGEANT_DAMAGE:
+	if !RLGIBS != 0
+	dw lo16(_RLMSEnemyGib),lo16(moaSERGEANT_XDIE)	; (this port) Gibbed?
+	endif
 	dw lo16(_RLMSEnemyDamage),lo16(moaSERGEANT_DAMAGE),lo16(moaSERGEANT_DIE)
 	dw lo16(_RLMSWait)
 	dw lo16(_RLMSState),lo16(mosSERGEANT_MOVE)
@@ -220,6 +257,29 @@ moaSERGEANT_DIE:
 	dw lo16(_RLMASergeantDie)
 	db 1
 	db (inSergeantDie+4)
+	if !RLGIBS != 0
+moaSERGEANT_XDIE:
+	db 8	; O0
+	db (inSergeantXDie+0)
+	db 8	; P0
+	db (inSergeantXDie+1)
+	db 8	; Q0
+	db (inSergeantXDie+2)
+	db 8	; R0
+	db (inSergeantXDie+3)
+	db 8	; S0
+	db (inSergeantXDie+4)
+	db 8	; T0
+	db (inSergeantXDie+5)
+	db 1	; U0
+	db (inSergeantXDie+6)
+	db $81	; (while it slides)
+	dw lo16(_RLMAGibWait)
+	db $81
+	dw lo16(_RLMASergeantDie)
+	db 1
+	db (inSergeantXDie+6)
+	endif
 
 
 ;
@@ -272,6 +332,9 @@ moaTROOPER_ATTACK:
 	dw lo16(moaTROOPER_MOVE)
 
 mosTROOPER_DAMAGE:
+	if !RLGIBS != 0
+	dw lo16(_RLMSEnemyGib),lo16(moaTROOPER_XDIE)	; (this port) Gibbed?
+	endif
 	dw lo16(_RLMSEnemyDamage),lo16(moaTROOPER_DAMAGE),lo16(moaTROOPER_DIE)
 	dw lo16(_RLMSWait)
 	dw lo16(_RLMSState),lo16(mosTROOPER_MOVE)
@@ -293,6 +356,31 @@ moaTROOPER_DIE:
 	dw lo16(_RLMAEnemyDie)
 	db 1
 	db (inTrooperDie+4)
+	if !RLGIBS != 0
+moaTROOPER_XDIE:
+	db 8	; N0
+	db (inTrooperXDie+0)
+	db 8	; O0
+	db (inTrooperXDie+1)
+	db 8	; P0
+	db (inTrooperXDie+2)
+	db 8	; Q0
+	db (inTrooperXDie+3)
+	db 8	; R0
+	db (inTrooperXDie+4)
+	db 8	; S0
+	db (inTrooperXDie+5)
+	db 8	; T0
+	db (inTrooperXDie+6)
+	db 1	; U0
+	db (inTrooperXDie+7)
+	db $81	; (while it slides)
+	dw lo16(_RLMAGibWait)
+	db $81
+	dw lo16(_RLMAEnemyDie)
+	db 1
+	db (inTrooperXDie+7)
+	endif
 
 
 ;
@@ -799,6 +887,9 @@ moaCHAINGUNNER_ATTACK:
 	dw lo16(moaCHAINGUNNER_MOVE)
 
 mosCHAINGUNNER_DAMAGE:
+	if !RLGIBS != 0
+	dw lo16(_RLMSEnemyGib),lo16(moaCHAINGUNNER_XDIE)	; (this port) Gibbed?
+	endif
 	dw lo16(_RLMSEnemyDamage),lo16(moaCHAINGUNNER_DAMAGE),lo16(moaCHAINGUNNER_DIE)
 	dw lo16(_RLMSWait)
 	dw lo16(_RLMSState),lo16(mosCHAINGUNNER_MOVE)
@@ -818,6 +909,27 @@ moaCHAINGUNNER_DIE:
 	dw lo16(_RLMASoldierDie)	; (now an item: its chaingun)
 	db 1
 	db (inChainGunnerDie+3)
+	if !RLGIBS != 0
+moaCHAINGUNNER_XDIE:
+	db 8	; O0
+	db (inChainGunnerXDie+0)
+	db 8	; P0
+	db (inChainGunnerXDie+1)
+	db 8	; Q0
+	db (inChainGunnerXDie+2)
+	db 8	; R0
+	db (inChainGunnerXDie+3)
+	db 8	; S0
+	db (inChainGunnerXDie+4)
+	db 1	; T0
+	db (inChainGunnerXDie+5)
+	db $81	; (while it slides)
+	dw lo16(_RLMAGibWait)
+	db $81
+	dw lo16(_RLMASoldierDie)	; (now an item: its chaingun)
+	db 1
+	db (inChainGunnerXDie+5)
+	endif
 
 ;
 ;	* * * * * * *       WOLFENSTEIN SS STATE TABLE (DOOM II)       * * * * * * *
@@ -881,6 +993,9 @@ moaWOLFSS_ATTACK:
 	dw lo16(moaWOLFSS_MOVE)
 
 mosWOLFSS_DAMAGE:
+	if !RLGIBS != 0
+	dw lo16(_RLMSEnemyGib),lo16(moaWOLFSS_XDIE)	; (this port) Gibbed?
+	endif
 	dw lo16(_RLMSEnemyDamage),lo16(moaWOLFSS_DAMAGE),lo16(moaWOLFSS_DIE)
 	dw lo16(_RLMSWait)
 	dw lo16(_RLMSState),lo16(mosWOLFSS_MOVE)
@@ -898,6 +1013,33 @@ moaWOLFSS_DIE:
 	dw lo16(_RLMASoldierDie)	; (now an item: a clip)
 	db 1
 	db (inWolfSSDie+2)
+	if !RLGIBS != 0
+moaWOLFSS_XDIE:
+	db 8	; N0
+	db (inWolfSSXDie+0)
+	db 8	; O0
+	db (inWolfSSXDie+1)
+	db 8	; P0
+	db (inWolfSSXDie+2)
+	db 8	; Q0
+	db (inWolfSSXDie+3)
+	db 8	; R0
+	db (inWolfSSXDie+4)
+	db 8	; S0
+	db (inWolfSSXDie+5)
+	db 8	; T0
+	db (inWolfSSXDie+6)
+	db 8	; U0
+	db (inWolfSSXDie+7)
+	db 1	; V0
+	db (inWolfSSXDie+8)
+	db $81	; (while it slides)
+	dw lo16(_RLMAGibWait)
+	db $81
+	dw lo16(_RLMASoldierDie)	; (now an item: a clip)
+	db 1
+	db (inWolfSSXDie+8)
+	endif
 
 ;
 ;	* * * * * * *       HELL KNIGHT STATE TABLE (DOOM II)       * * * * * * *

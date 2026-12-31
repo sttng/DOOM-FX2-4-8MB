@@ -14,6 +14,7 @@
 	incsrc "src/include/gsumac.inc"
 	incsrc "src/include/rlobjects.inc"
 	incsrc "src/include/rlenemies.inc"
+	incsrc "src/include/gibs.inc"
 
 
 	%section(ENGINE_GSUCODE)
@@ -123,8 +124,11 @@ _RLDO200:
 _RLDO1000:
 	with r4	; Enough Damage?
 	sub #12	; (12 HitPoints or more)
-	bmi _RLDO2800	; No!
+	bpl _RLDO1100	; Yes
 	nop
+	iwt r15,#lo16(_RLDO2800)	; No!
+	nop
+_RLDO1100:
 	iwt r15,#lo16(_RLBirthSectorFObject)	; Yes, turn it into a movable RLObject
 	nop
 ;
@@ -147,8 +151,64 @@ _RLDO2000:
 ;
 ;	>>>   RLOBJECT IS DEAD!   <<<
 ;
+	if !RLGIBS == 0
 ;	with	r0
 	sub r0
+	endif
+	if !RLGIBS != 0
+;
+;	(this port) Gibbed, as the PC's P_KillMobj, when the hit takes the health
+;	below minus the full health: health -1 (dead as 0; rlmobjects.asm
+;	_RLMSEnemyGib).  Not by a hit of a gun, the chainsaw or the plain fist
+;	(NoGib: rlweapons3.asm; the PC's bullets and pellets are hits of their own).
+;
+	move r2,r0	; Health - Damage (r2: NumKills below)
+	from r1	; Get MObjData (its first word: the full health)
+	sub #2
+	to r14
+	ldw (r0)
+	lm r0,(NoGib&$FFFF)	; A hit that cannot gib?
+	dec r0
+	bpl _RLDO2300	; Yes
+	sub r0	; (delay slot)
+	getb
+	inc r14
+	getbh
+;	with	r0				; Full Health + Health - Damage < 0?
+	add r2
+	bpl _RLDO2300	; No
+	sub r0	; (delay slot)
+	dec r0	; Yes: Gibbed
+;
+;	The push (rlenemies4.asm _RLEMGib): where the hit comes from in rloTObj
+;	and rloTDistance, the damage in rloVX, rloVY $8000 (not yet a momentum)
+;
+	from r1
+	to r2
+	add #2	; rloTObj
+	assert rloTObj-rloHealth == 2
+	lm r0,(PushX&$FFFF)
+	stw (r2)
+	inc r2
+	inc r2
+	lm r0,(PushY&$FFFF)
+	stw (r2)
+	from r1
+	to r2
+	sub #8	; rloVX
+	with r2
+	sub #8
+	assert rloHealth-rloVX == 16
+	from r4
+	stw (r2)
+	inc r2
+	inc r2
+	iwt r0,#$8000
+	stw (r2)
+	sub r0	; Health -1
+	dec r0
+_RLDO2300:
+	endif
 ;
 ;	>>>   ONE MORE KILLED ENEMY   <<<
 ;

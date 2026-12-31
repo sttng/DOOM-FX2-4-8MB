@@ -12,6 +12,7 @@
 	incsrc "src/include/rage.inc"
 	incsrc "src/include/rle.inc"
 	incsrc "src/include/gsumac.inc"
+	incsrc "src/include/gibs.inc"
 	incsrc "src/include/rlobjects.inc"
 	incsrc "src/include/rlenemies.inc"
 
@@ -71,6 +72,19 @@ _RLEM2200:
 ;
 	ibt r0,#bank(_MObjData)	; MObjData Bank
 	romb
+	if !RLGIBS != 0
+	ibt r0,#rloHealth	; (this port) A gib (health -1): its push
+;	with	r0
+	add !rObj
+;	to	r0
+	ldw (r0)
+	inc r0
+	bne _RLEM2300
+	nop
+	iwt r15,#lo16(_RLEMGib)
+	nop
+_RLEM2300:
+	endif
 	ibt r0,#rloMData	; Get Pointer to MObjData
 ;	with	r0
 	add !rObj
@@ -397,3 +411,255 @@ _RLEM9700:
 
 
 	%CACHEE(_RLEnemiesMove)
+
+;
+;	* * * * * * *       (THIS PORT) A GIB'S PUSH       * * * * * * *
+;
+;	As the PC's P_DamageMobj thrust and P_XYMovement for a mass of 100 (every
+;	monster that gibs).  First (rloVY $8000, rlmobjects3.asm _RLDO2000): the
+;	momentum, damage/8 units a tic (at most 16) away from where the hit came
+;	from, into rloTObj/rloTDistance (8.8 units per tic).  Each cycle
+;	(rlmobjects.asm _RLMSGibSlide): a move by momentum * tics this frame
+;	(FPSRatio*7/4), against walls as an enemy (_RLMoveXY5, gravity with it);
+;	then friction (0.90625 a tic: GibFriction by VBlanks), and it stops below
+;	1/16 unit a tic or against a wall.
+;
+	if !RLGIBS != 0
+	!rDeltaX = r7	; (as rlvsegs4.asm _RLGetAngle)
+	!rDeltaY = r8
+_RLEMGib:
+	sms (ENEnemy&$FFFF),!rEnemyMoves	; Save Enemy Movement List Index
+	ibt r0,#rloVY	; The momentum yet?
+;	with	r0
+	add !rObj
+;	to	r0
+	ldw (r0)
+	iwt r1,#$8000
+;	with	r0
+	sub r1
+	bne _RLEMGib2	; Yes
+	nop
+	ibt r0,#(rloX+2)	; No: the angle from the hit's source
+;	with	r0
+	add !rObj
+	to !rDeltaX
+	ldw (r0)
+	ibt r0,#rloTObj
+;	with	r0
+	add !rObj
+;	to	r0
+	ldw (r0)
+	with !rDeltaX
+	sub r0
+	ibt r0,#(rloY+2)
+;	with	r0
+	add !rObj
+	to !rDeltaY
+	ldw (r0)
+	ibt r0,#rloTDistance
+;	with	r0
+	add !rObj
+;	to	r0
+	ldw (r0)
+	with !rDeltaY
+	sub r0
+	link #4
+	iwt r15,#lo16(_RLGetAngle)
+	nop
+;	with	r0				; R3 = Sine/CoSine table offset
+	lsr
+;	with	r0
+	lsr
+;	with	r0
+	lsr
+;	with	r0
+	lsr
+;	with	r0
+	lsr
+	iwt r1,#$7FE
+;	from	r0
+	to r3
+	and r1
+	ibt r0,#rloVX	; R6 = Damage (at most 128) * 64
+;	with	r0
+	add !rObj
+;	to	r0
+	ldw (r0)
+	iwt r1,#128
+;	from	r0				; @CMP@
+	cmp r1
+	blt _RLEMGib1
+	nop
+	move r0,r1
+_RLEMGib1:
+;	with	r0
+	swap
+;	with	r0
+	lsr
+;	from	r0
+	to r6
+	lsr
+	ibt r0,#bank(SinTable)	; Momentum: CoSine/Sine * R6
+	romb
+	ibt r1,#rloTObj
+	with r1
+	add !rObj
+	iwt r0,#lo16(CosTable)
+;	from	r0
+	to r14
+	add r3
+	getb
+	inc r14
+	getbh
+	fmult
+;	from	r0
+	stw (r1)
+	inc r1
+	inc r1
+	iwt r0,#lo16(SinTable)
+;	from	r0
+	to r14
+	add r3
+	getb
+	inc r14
+	getbh
+	fmult
+;	from	r0
+	stw (r1)
+_RLEMGib2:
+	lms r0,(FPSRatio&$FFFF)	; R6 = tics this frame (8.8)
+	move r6,r0
+;	with	r0
+	lsr
+	with r6
+	add r0
+;	with	r0
+	lsr
+	with r6
+	add r0
+	iwt r0,#(7<<8)	; At most 7 tics (the move stays in 16 bits)
+	from r6	; @CMP@
+	cmp r0
+	blt _RLEMGib3
+	nop
+	move r6,r0
+_RLEMGib3:
+	ibt r1,#rloTObj	; Momentum * tics -> rloVX/rloVY
+	with r1
+	add !rObj
+	ibt r2,#rloVX
+	with r2
+	add !rObj
+;	to	r0
+	ldw (r1)
+	lmult
+	with r4
+	hib
+;	with	r0
+	lob
+;	with	r0
+	swap
+;	with	r0
+	add r4
+;	from	r0
+	stw (r2)
+	inc r1
+	inc r1
+	inc r2
+	inc r2
+;	to	r0
+	ldw (r1)
+	lmult
+	with r4
+	hib
+;	with	r0
+	lob
+;	with	r0
+	swap
+;	with	r0
+	add r4
+;	from	r0
+	stw (r2)
+	iwt r0,#lo16(_RLMoveXY5)	; MOVE RLOBJECT XY 5 (ENEMIES)
+	link #4
+	iwt r15,#lo16(_RLMoveObject)
+	nop
+	lms r0,(MVIPercent&$FFFF)	; Blocked?
+	dec r0
+	bmi _RLEMGib8	; Yes, stop
+	nop
+	ibt r0,#bank(GibFriction)	; R6 = friction (VBlanks = (FPSRatio*3+127)>>8)
+	romb
+	lms r0,(FPSRatio&$FFFF)
+	move r1,r0
+;	with	r0
+	add r0
+;	with	r0
+	add r1
+	ibt r1,#127
+;	with	r0
+	add r1
+;	with	r0
+	hib
+;	with	r0
+	add r0
+	iwt r1,#lo16(GibFriction)
+;	from	r0
+	to r14
+	add r1
+	getb
+	inc r14
+	to r6
+	getbh
+	ibt r1,#rloTObj	; Momentum *= friction
+	with r1
+	add !rObj
+;	to	r0
+	ldw (r1)
+	fmult
+;	with	r0
+	add r0
+;	from	r0
+	stw (r1)
+	move r2,r0
+	inc r1
+	inc r1
+;	to	r0
+	ldw (r1)
+	fmult
+;	with	r0
+	add r0
+;	from	r0
+	stw (r1)
+	ibt r3,#-32	; Both below 1/16 unit a tic?
+;	with	r0
+	add #15
+	inc r0
+;	with	r0
+	and r3
+	bne _RLEMGib9	; No
+	nop
+	from r2
+;	to	r0
+	add #15
+	inc r0
+;	with	r0
+	and r3
+	bne _RLEMGib9	; No
+	nop
+_RLEMGib8:
+	sub r0	; Stop
+	ibt r1,#rloTObj
+	with r1
+	add !rObj
+;	from	r0
+	stw (r1)
+	inc r1
+	inc r1
+;	from	r0
+	stw (r1)
+_RLEMGib9:
+	lms !rEnemyMoves,(ENEnemy&$FFFF)	; Restore Enemy Movement List Index
+	iwt r15,#lo16(_RLEM2000)
+	nop
+	endif

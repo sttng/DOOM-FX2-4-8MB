@@ -88,6 +88,24 @@ includeonce
 ;
 ;MaxRLMoveLines		equ	(64-1)			; Maximum Lines Checked when Moving
 	MaxRLUseLines = (64-1)	; Maximum Lines Checked to Use/Operate
+	MaxShotLines = 8	; (this port) Most shoot lines one shot crosses (rluse2.asm _RLShootLines)
+;
+;	(this port) Shotgun pellets (rlweapons3.asm _RLFirePellets).  A pellet
+;	weapon's damage word: bit 15, the pellets (bits 8-14), the spread (low byte:
+;	twice the pattern's half width in pixels: the PC's 5.6 and 11.2 degrees at
+;	the view's 128-pixel focal length are 12.6 and 25.4 pixels)
+;
+	PELLETSSHOTGUN = ($8000|(7<<8)|25)
+	PELLETSSUPER = ($8000|(20<<8)|50)
+	PelletAssist = 16	; The pattern's centre follows the aimed target at most this many pixels (the aim window)
+	MaxPelletTargets = 10	; Most targets one shot's pellets go to
+	pltLeft = 0	; A pellet target: left, right pixel
+	pltRight = 2
+	pltDistance = 4	; Distance
+	pltDamage = 6	; Damage of the pellets it took
+	pltObj = 8	; RLObject
+	pltSectorData = 10	; SectorData
+	pltSize = 12
 ;
 	MaxRLMPlats = 48	; 64			; Maximum Movable Platforms
 	MaxRLToggles = 12	; Maximum Toggles
@@ -386,6 +404,7 @@ includeonce
 	rllfImpassible = $0008	;  LINE is IMPASSIBLE
 	rllfDoor = $0010	;  LINE is DOOR
 	rllfDontDraw = $0020	;  LINE is HIDDEN
+	rllfShotSwitch = $0040	;  (this port) LINE shot is a SWITCH (its sound)
 ;
 	rllfFloorH = $0100	; FloorHeight Changes
 	rllfCeilingH = $0200	; CeilingHeight Changes
@@ -393,6 +412,7 @@ includeonce
 	rllfUsable = $0800	; LINE is USABLE
 	rllfTriggerE = $1000	; LINE is TRIGGER BY ENEMIES
 	rllfUsableE = $2000	; LINE is USABLE BY ENEMIES
+	rllfShoot = $4000	; (this port) LINE is TRIGGERED BY SHOTS (24, 46, 47)
 ;
 	rllfItem = $8000	; LINE is ITEM
 

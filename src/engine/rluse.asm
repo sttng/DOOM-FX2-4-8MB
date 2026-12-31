@@ -33,13 +33,19 @@
 	!rLineRLCountsP = r10	; Base of LineRLCounts Table
 
 
-	%align_pad(0, 16, (_RLUseXY-_RUXY5000)&$0F)	; align 16,(_RLUseXY-_RUXY5000)&$0f
+	%align_pad(2, 16, (_RLUseXY-_RUXY5000)&$0F)	; align 16,(_RLUseXY-_RUXY5000)&$0f
 ;
 ;	* * * * * * *       REALITY_ENGINE USE LINES       * * * * * * *
 ;
 ;	rObj	=	Pointer to RLObject
 ;
 _RLUseXY:
+	iwt r0,#lo16(_RLUseXY2)	; (this port) After the line list: the use check
+	sm (ShotNext&$FFFF),r0	;  (a shot's: rluse2.asm _RLShootLines)
+	ibt r0,#bank(_RLUseXY2)
+	sm (ShotNextB&$FFFF),r0
+	sub r0
+	sm (ShotQuiet&$FFFF),r0
 ;
 ;	>>>   GET CURRENT OBJECT COORDINATES   <<<
 ;
@@ -134,6 +140,10 @@ _RUXY2400:
 ;
 ;	* * * * * * *       DETERMINE ENDPOINT BLOCKMAP LOCATIONS       * * * * * * *
 ;
+;	(this port) Also a shot's (rluse2.asm _RLShootLines): R1/R2 = X0/Y0,
+;	R3/R4 = X1/Y1, R5/R6 = +-2 (the direction), RLLineCount counted
+;
+_RUXY3000:
 	lms r0,(EMBLOCKMAPORIGIN&$FFFF)	; Adjust to MapOriginX
 	with r1
 	sub r0
@@ -340,6 +350,11 @@ _RUXY5400:
 ;	>>>   ADD THIS LINE   <<<
 ;
 _RUXY6800:
+	iwt r1,#lo16(_RLUseLines+((MaxRLUseLines-1)*2))	; (this port) List full (a shot's)?
+	from !rUseLinesPtr
+	cmp r1
+	bge _RUXY5400	; Yes, left out
+	nop
 	inc !rUseLinesPtr	; Move to next Line
 	inc !rUseLinesPtr
 	bra _RUXY5400	; Check Next Line!
@@ -380,8 +395,8 @@ _RUXY9000:
 ;	from	r0
 	stw (!rUseLinesPtr)
 ;
-	iwt r0,#lo16(_RLUseXY2)	; USE/OPERATE XY 2
-	ibt r8,#bank(_RLUseXY2)
+	lm r0,(ShotNext&$FFFF)	; USE/OPERATE XY 2 (this port: or the shot's line check)
+	lm r8,(ShotNextB&$FFFF)
 	ljmp r8
 	nop
 

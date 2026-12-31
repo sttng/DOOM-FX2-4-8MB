@@ -36,7 +36,7 @@
 	!rObj = r12	; Pointer to Current RLObject
 	!rVObj = r9	; Pointer to Current VisibleObject
 
-	%align_pad(13, 16, (_RLFE9200-_RLFireTargetAlign)&$0F)	; align 16,(_RLFE9200-_RLFireTargetAlign)&$0f
+	%align_pad(5, 16, (_RLFE9200-_RLFireTargetAlign)&$0F)	; align 16,(_RLFE9200-_RLFireTargetAlign)&$0f
 ;
 ;	>>>   FINISHED CREATING TARGET LIST   <<<
 ;
@@ -885,7 +885,7 @@ _RLFireShotGun:
 	lms r15,(PTRLFireTarget&$FFFF)
 	endif
 	nop
-	iwt !rDamage,#((32<<8)|3)	; Damage Multiplier / Points
+	iwt !rDamage,#PELLETSSHOTGUN	; (this port) 7 pellets (_RLFirePellets; was 32*(1..4) on one target)
 	ibt !rSoundEffect,#shotgn_eff	; Sound Effect
 	ibt !rAmmoCount,#1	; #Ammo to subtract
 	ibt r0,#16	; Light Level
@@ -962,6 +962,12 @@ _RLFG2200:
 ;	>>>   UPDATE AMMO COUNT   <<<
 ;
 _RLFG4000:
+	iwt r11,#lo16(_RLFG4100)	; (this port) Shoot lines (PC P_ShootSpecialLine, rluse2.asm)
+	iwt r0,#lo16(_RLShootLines)
+	ibt r8,#bank(_RLShootLines)
+	ljmp r8
+	nop
+_RLFG4100:
 	lms r0,(WeaponAmmo&$FFFF)	; Get Address of Ammo
 	dec r0
 	bmi _RLFG5000	; No Ammo (Fist/ChainSaw)
@@ -1027,6 +1033,25 @@ _RLFG5800:
 ;	>>>   TARGET ACQUIRED?   <<<
 ;
 _RLFG7000:
+	moves !rDamage,!rDamage	; (this port) Shotgun pellets?
+	bpl _RLFG7050	; No
+	nop
+	iwt r0,#lo16(_RLFirePellets)	; Yes (back at _RLFG9000)
+	ibt r8,#bank(_RLFirePellets)
+	ljmp r8
+	nop
+;
+;	>>>   (this port) A PELLET TARGET'S DAMAGE (_RLFirePellets: R4, R13, R1)   <<<
+;
+_RLPelletHit:
+	link #4
+	iwt r15,#lo16(_RLDamageObject)
+	nop
+	iwt r0,#lo16(_RLPL6000)
+	ibt r8,#bank(_RLPL6000)
+	ljmp r8
+	nop
+_RLFG7050:
 	moves r0,!rTObj	; Target Acquired? (see _RLFG5000)
 	beq _RLFG9000	; NO!
 	sub #4	; (delay slot)
@@ -1112,8 +1137,7 @@ _RLFG9200:
 ;	* * * * * * *       FIRE SUPER SHOTGUN (DOOM II)       * * * * * * *
 ;
 ;	PC: 2 shells, 20 pellets of 5*(1..3) spread over +-11 degrees (100-300 if all
-;	hit).  Here as the shotgun (one target, the closest in the aim window) with
-;	64*(1..4) and a window of +-40 columns instead of +-16
+;	hit): as the shotgun, with its 20 pellets and twice the spread (_RLFirePellets)
 ;
 _RLFireSuperShotGun:
 	link #4	; Create TargetList
@@ -1124,18 +1148,314 @@ _RLFireSuperShotGun:
 	lms r15,(PTRLFireTarget&$FFFF)
 	endif
 	nop
-	iwt !rDamage,#((64<<8)|3)	; Damage Multiplier / Points
+	iwt !rDamage,#PELLETSSUPER	; 20 pellets
 	ibt !rSoundEffect,#dshtgn_eff	; Sound Effect (this port: its own, DSDSHTGN)
 	ibt !rAmmoCount,#2	; #Ammo to subtract
 	ibt r0,#16	; Light Level
-	iwt !rTDistance,#$7FFF	; Maximum Distance to Target
-	ibt r1,#lo16(WeaponLight)	; LIGHT CREATED BY WEAPON
-;	from	r0
-	stb (r1)
-	iwt !rTargetListPtr,#lo16(_RLTargetList-2)	; START of TargetList
-	ibt !rTObj,#0	; TObj
-	iwt !rMinX,#(((RLViewPixX/2)-40)>>1)	; Minimum Screen Column>>1
-	iwt !rMaxX,#((RLViewPixX/2)+40)	; Maximum Screen Column
-	iwt r15,#lo16(_RLFG2200)
+	iwt r15,#lo16(_RLFireGun)	; (the aimed target: the guns' window)
 	nop
 	endif
+
+
+	%section(ENGINE_GSUDATA)	; (out of bank 0: its GSU code is near full; reached by LJMP)
+;
+;	* * * * * * *       SHOTGUN PELLETS (this port)       * * * * * * *
+;
+;	As the PC's A_FireShotgun/A_FireShotgun2: 7 or 20 pellets of 5*(1..3), each
+;	on its own way (the difference of two random bytes: +-5.6 or +-11.2 degrees,
+;	most of them near the middle), each to the closest target in its way.
+;	Here in the screen's pixel columns: a pellet's column is the pattern's
+;	centre + (difference * spread)/512, its target the closest one whose
+;	columns (RLVObject Xs1..Xs2) hold it.  The damage is added up for each
+;	target and dealt once (one pain roll a target; the PC rolls one a pellet).
+;	The centre: the middle of the aimed target (the guns' pick in the aim
+;	window), at most PelletAssist pixels from the view's (the joypad turns in
+;	steps of several degrees); the view's without one.
+;
+;	R4  = the weapon's pellets and spread (PELLETSSHOTGUN, PELLETSSUPER)
+;	R13 = aimed target (its TargetList entry +4) or 0
+;	R3 kept; returns to _RLFG9000
+;
+_RLFirePellets:
+;
+;	>>>   THE PATTERN'S CENTRE   <<<
+;
+	ibt r5,#(RLViewPixX/2)
+	moves r0,r13	; Aimed target?
+	beq _RLPL1000	; No
+	nop
+	sub #4
+	ldw (r0)	; Its RLVObject
+	%add_i(rlqXs1)
+	to r1
+	ldw (r0)	; Left pixel
+	inc r0
+	inc r0
+	ldw (r0)	; Right column (2 pixels)
+	add r0
+	inc r0	; Right pixel
+	add r1
+	to r5
+	asr	; R5 = its middle
+	ibt r0,#((RLViewPixX/2)-PelletAssist)	; At most PelletAssist from the view's
+	from r5
+	cmp r0
+	bge _RLPL0600
+	nop
+	move r5,r0
+_RLPL0600:
+	ibt r0,#((RLViewPixX/2)+PelletAssist)
+	from r0
+	cmp r5
+	bge _RLPL1000
+	nop
+	move r5,r0
+;
+;	>>>   THE TARGETS IN THE PATTERN   <<<
+;
+_RLPL1000:
+	from r4	; R1 = the pattern's half width in pixels
+	lob
+	inc r0
+	to r1
+	lsr
+	from r5	; R6 = its left end, R7 = its right end
+	to r6
+	sub r1
+	from r5
+	to r7
+	add r1
+	iwt r8,#lo16(_RLTargetList-2)
+	iwt r10,#lo16(PelletTargets)
+	iwt r12,#lo16(PelletTargets+(MaxPelletTargets*pltSize))
+_RLPL2000:
+	inc r8
+	inc r8
+	to r9
+	ldw (r8)	; RLVObject
+	moves r9,r9	; Any more?
+	beq _RLPL3000	; No
+	nop
+	from r9
+	%add_i(rlqXs1)
+	to r1
+	ldw (r0)	; R1 = left pixel
+	inc r0
+	inc r0
+	to r2
+	ldw (r0)
+	with r2
+	add r2
+	inc r2	; R2 = right pixel
+	from r2	; Left of the pattern?
+	cmp r6
+	blt _RLPL2900	; Yes
+	nop
+	from r7	; Right of it?
+	cmp r1
+	blt _RLPL2900	; Yes
+	nop
+	from r10	; Room?
+	cmp r12
+	bge _RLPL2900	; No
+	nop
+	from r1	; pltLeft
+	stw (r10)
+	inc r10
+	inc r10
+	from r2	; pltRight
+	stw (r10)
+	inc r10
+	inc r10
+	from r8	; pltDistance
+	add #4
+	ldw (r0)
+	stw (r10)
+	inc r10
+	inc r10
+	sub r0	; pltDamage
+	stw (r10)
+	inc r10
+	inc r10
+	from r9	; pltObj, pltSectorData (as _RLFG7000)
+	%add_i(rlqObj)
+	to r1
+	ldw (r0)
+	%add_i((rlqSectorData-rlqObj))
+	to r2
+	ldw (r0)
+	from r1
+	stw (r10)
+	inc r10
+	inc r10
+	from r2
+	stw (r10)
+	inc r10
+	inc r10
+_RLPL2900:
+	with r8	; Next target
+	add #4
+	bra _RLPL2000
+	nop
+_RLPL3000:
+	iwt r1,#lo16(PelletTargets)	; None?
+	from r10
+	cmp r1
+	bne _RLPL3100
+	nop
+	iwt r15,#lo16(_RLPL7000)
+	nop
+;
+;	>>>   THE PELLETS   <<<
+;
+_RLPL3100:
+	from r4	; R12 = pellets
+	hib
+	ibt r1,#$7F
+	to r12
+	and r1
+	from r4	; R6 = spread
+	to r6
+	lob
+	ibt r0,#bank(RandomTable)
+	romb
+_RLPL4000:
+	link #4	; R9 = damage: 5 * (1..3)
+	iwt r15,#lo16(_RLPLRandom)
+	nop
+	%umult_i(3)
+	hib
+	inc r0
+	to r9
+	%umult_i(5)
+	link #4	; Column: centre + ((random - random) * spread + 256) / 512
+	iwt r15,#lo16(_RLPLRandom)
+	nop
+	move r2,r0
+	link #4
+	iwt r15,#lo16(_RLPLRandom)
+	nop
+	from r2
+	sub r0
+	lmult	; (R4 = the low word)
+	iwt r0,#256
+	add r4
+	asr
+	hib
+	sex
+	to r2
+	add r5	; R2 = the pellet's column
+	iwt r1,#lo16(PelletTargets)	; The closest target that holds it: R8 (R7 = its distance)
+	iwt r7,#$7FFF
+	ibt r8,#0
+_RLPL4200:
+	from r1	; Any more?
+	cmp r10
+	bge _RLPL4600	; No
+	nop
+	ldw (r1)	; pltLeft <= column?
+	from r2
+	cmp r0
+	blt _RLPL4500	; No
+	nop
+	from r1	; column <= pltRight?
+	%add_i(pltRight)
+	ldw (r0)
+	cmp r2
+	blt _RLPL4500	; No
+	nop
+	from r1	; Closer?
+	%add_i(pltDistance)
+	ldw (r0)
+	cmp r7
+	bge _RLPL4500	; No
+	nop
+	move r7,r0
+	move r8,r1
+_RLPL4500:
+	ibt r0,#pltSize
+	with r1
+	add r0
+	bra _RLPL4200
+	nop
+_RLPL4600:
+	moves r8,r8	; A target?
+	beq _RLPL4800	; No, a miss
+	nop
+	from r8	; Yes: its damage += the pellet's
+	%add_i(pltDamage)
+	to r1
+	ldw (r0)
+	with r1
+	add r9
+	from r1
+	sbk
+_RLPL4800:
+	dec r12	; Next pellet
+	beq _RLPL5000
+	nop
+	iwt r15,#lo16(_RLPL4000)
+	nop
+;
+;	>>>   EACH TARGET'S DAMAGE   <<<
+;
+_RLPL5000:
+	if !RLGIBS != 0
+	ibt r0,#1	; Pellets do not gib (NoGib, rlmobjects3.asm _RLDO2000)
+	sm (NoGib&$FFFF),r0
+	endif
+	iwt r0,#lo16(PelletTargets)
+	sm (PelPtr&$FFFF),r0
+	sm (PelEnd&$FFFF),r10
+_RLPL6000:
+	lm r2,(PelPtr&$FFFF)	; Any more? (here again after each damage: _RLPelletHit)
+	lm r0,(PelEnd&$FFFF)
+	from r2
+	cmp r0
+	bge _RLPL6900	; No
+	nop
+	ibt r0,#pltSize
+	add r2
+	sm (PelPtr&$FFFF),r0
+	from r2	; R4 = its damage
+	%add_i(pltDamage)
+	to r4
+	ldw (r0)
+	moves r4,r4	; Any?
+	beq _RLPL6000	; No
+	nop
+	from r2	; R13 = RLObject, R1 = SectorData
+	%add_i(pltObj)
+	to r13
+	ldw (r0)
+	inc r0
+	inc r0
+	to r1
+	ldw (r0)
+	iwt r0,#lo16(_RLPelletHit)	; _RLDamageObject, in the engine's bank
+	ibt r8,#bank(_RLPelletHit)
+	ljmp r8
+	nop
+_RLPL6900:
+	if !RLGIBS != 0
+	sub r0
+	sm (NoGib&$FFFF),r0
+	endif
+_RLPL7000:
+	iwt r0,#lo16(_RLFG9000)
+	ibt r8,#bank(_RLFG9000)
+	ljmp r8
+	nop
+;
+;	>>>   R0 = A RANDOM BYTE (as _RLDamageObjectMR)   <<<
+;
+_RLPLRandom:
+	ibt r0,#lo16(RandomNumI)
+	assert (lo16(RandomNumI))&$FFFF < $80 || (lo16(RandomNumI))&$FFFF >= $FF80, "ibt: value does not fit a signed byte"
+	to r14
+	ldb (r0)
+	move r0,r14
+	inc r0
+	sbk
+	jmp r11
+	getb

@@ -34,7 +34,7 @@
 	!rLineFlagsMask = !rLX0	; LineFlags Mask
 
 
-	%align_pad(12, 16, (_RU2XY10000-_RU2XY2000)&$0F)	; align 16,(_RU2XY10000-_RU2XY2000)&$0f
+	%align_pad(6, 16, (_RU2XY10000-_RU2XY2000)&$0F)	; align 16,(_RU2XY10000-_RU2XY2000)&$0f
 
 ;
 ;	* * * * * * *       SWITCH WEAPONS?       * * * * * * *
@@ -68,7 +68,14 @@ _RU2XY12000:
 ;
 _RU2XY15000:
 	lms r11,(ULReturnAddress&$FFFF)	; Get Return Address
+	lm r0,(ShotQuiet&$FFFF)	; (this port) A shoot line that is no switch:
+	dec r0	;  no switch sound (_RLShootLines)
+	bpl _RU2XY15100
+	nop
 	iwt r15,#lo16(_RLPlayerSoundEffect)
+	nop
+_RU2XY15100:
+	jmp r11
 	nop
 
 ;
@@ -892,6 +899,9 @@ _UFloor6:
 	beq _UFloor6C
 ;	with	r0				; LineType = 20?
 	%sub_i((20-9))
+	beq _UFloor6C	; (this port) or 47 (shot: as the PC's 20)
+	%sub_i(15)
+	%sub_i((47-20-15))
 	bne _UFloor8	; No, Don't Change FloorTexture
 ;
 ;	>>>   CHANGE FLOOR TEXTURE/TYPE   <<<
@@ -1039,4 +1049,605 @@ _ULift6:
 	nop
 _ULift9:
 	iwt r15,#lo16(_RU2XY11000)
+	nop
+;
+;	>>>   (this port) BACK FROM A SHOOT LINE'S CODE TO _RLShootLines (ITS BANK)   <<<
+;
+_RSLBack:
+	iwt r0,#lo16(_RSL6100)
+	ibt r8,#bank(_RSL6100)
+	ljmp r8
+	nop
+
+
+	%section(ENGINE_GSUDATA)	; (out of bank 0: its GSU code is near full; reached by LJMP)
+;
+;	* * * * * * *       SHOOT LINES (this port)       * * * * * * *
+;
+;	As the PC's P_LineAttack/P_ShootSpecialLine: the player's hitscan attack
+;	(bullets, fist, chainsaw) triggers each shoot line (24, 46, 47) it
+;	crosses up to the first wall that stops it (one-sided, or two-sided with
+;	an opening that leaves out the shot's height, Z+36, as on the PC) or to
+;	the monster it hits.  In steps of 128 units along the shot: each step's
+;	lines from the blockmap (rluse.asm _RUXY3000, each line once a shot),
+;	each line's crossing from its ends in the shot's frame (along, across).
+;
+;	R9  = target distance, or the weapon's range ($7FFF guns, edFightDistance
+;	      fist/chainsaw); R13 = target (its TargetList entry +4) or 0
+;	R3, R4, R5, R13 kept
+;
+_RLShootLines:
+	sm (ShotSv3&$FFFF),r3
+	sm (ShotSv4&$FFFF),r4
+	sm (ShotSv5&$FFFF),r5
+	sm (ShotSv13&$FFFF),r13
+	sm (ShotRet&$FFFF),r11
+;
+;	>>>   SHOOTER: X, Y, SHOT HEIGHT, DIRECTION   <<<
+;
+	if useMULTIPLAYER == 0
+	iwt r12,#lo16(PlayerObject)
+	else
+	lms r12,(MPPlayerObject&$FFFF)
+	endif
+	from r12
+	%add_i((rloX+2))
+	to r1
+	ldw (r0)
+	%add_i(((rloY+2)-(rloX+2)))
+	to r2
+	ldw (r0)
+	%add_i((rloZ-(rloY+2)))
+	to r3
+	ldw (r0)
+	%add_i((rloAngle-rloZ))
+	ldw (r0)	; Angle
+	sm (ShotPX&$FFFF),r1
+	sm (ShotPY&$FFFF),r2
+	ibt r1,#36	; Shot height (PC: Z + Height/2 + 8)
+	with r3
+	add r1
+	sm (ShotZ&$FFFF),r3
+	lsr	; Angle >> 6, * 2 (as _RLUseXY)
+	lsr
+	lsr
+	lsr
+	lsr
+	lsr
+	to r4
+	add r0
+	ibt r0,#bank(CosTable)
+	romb
+	iwt r0,#lo16(CosTable)
+	to r14
+	add r4
+	getb
+	inc r14
+	getbh
+	sm (ShotCos&$FFFF),r0
+	iwt r0,#lo16(SinTable)
+	to r14
+	add r4
+	getb
+	inc r14
+	getbh
+	sm (ShotSin&$FFFF),r0
+;
+;	>>>   RANGE: TO THE TARGET (ALONG THE SHOT), ELSE THE WEAPON'S, AT MOST 2048   <<<
+;
+	iwt r1,#2048	; (PC MISSILERANGE)
+	moves r0,r13	; Target?
+	beq _RSL0200	; No
+	nop
+	sub #4
+	ldw (r0)	; Its RLVObject
+	%add_i(rlqObj)
+	ldw (r0)	; Its RLObject
+	%add_i((rloX+2))
+	to r1
+	ldw (r0)
+	%add_i(((rloY+2)-(rloX+2)))
+	to r2
+	ldw (r0)
+	lm r0,(ShotPX&$FFFF)
+	with r1
+	sub r0
+	lm r0,(ShotPY&$FFFF)
+	with r2
+	sub r0
+	link #4
+	iwt r15,#lo16(_RSLRot)
+	nop
+	move r1,r3	; Along the shot
+	bra _RSL0300
+	nop
+_RSL0200:
+	from r9	; The weapon's range
+	cmp r1
+	bge _RSL0300
+	nop
+	move r1,r9
+_RSL0300:
+	moves r1,r1
+	bpl _RSL0400
+	nop
+	ibt r1,#0
+_RSL0400:
+	sm (ShotR&$FFFF),r1
+	sm (ShotTB&$FFFF),r1	; No wall yet
+	sub r0
+	sm (ShotS&$FFFF),r0
+	sm (ShotNC&$FFFF),r0
+	lms r0,(RLLineCount&$FFFF)	; Each line once this shot
+	inc r0
+	sbk
+;
+;	>>>   NEXT STEP: ITS LINES FROM THE BLOCKMAP   <<<
+;
+_RSL1000:
+	lm r1,(ShotS&$FFFF)	; S = step start, E = its end (at most R)
+	iwt r2,#128
+	with r2
+	add r1
+	lm r0,(ShotR&$FFFF)
+	cmp r2
+	bge _RSL1100
+	nop
+	move r2,r0
+_RSL1100:
+	sm (ShotE&$FFFF),r2
+	with r1	; 2S, 2E (FMULT: *Cos/Sin >> 16)
+	add r1
+	with r2
+	add r2
+	lm r6,(ShotCos&$FFFF)
+	from r1
+	to r3
+	fmult	; S * Cos
+	from r2
+	to r4
+	fmult	; E * Cos
+	lm r6,(ShotSin&$FFFF)
+	from r1
+	to r5
+	fmult	; S * Sin
+	from r2
+	fmult	; E * Sin
+	lm r7,(ShotPY&$FFFF)
+	from r7
+	to r8
+	add r0	; Y1
+	from r7
+	to r2
+	add r5	; Y0
+	lm r7,(ShotPX&$FFFF)
+	from r7
+	to r1
+	add r3	; X0
+	from r7
+	to r3
+	add r4	; X1
+	move r4,r8
+	ibt r5,#2	; The blockmap's steps: the shot's direction
+	lm r0,(ShotCos&$FFFF)
+	moves r0,r0
+	bpl _RSL1200
+	nop
+	ibt r5,#-2
+_RSL1200:
+	ibt r6,#2
+	lm r0,(ShotSin&$FFFF)
+	moves r0,r0
+	bpl _RSL1300
+	nop
+	ibt r6,#-2
+_RSL1300:
+	iwt r0,#lo16(_RSL2000)
+	sm (ShotNext&$FFFF),r0
+	ibt r0,#bank(_RSL2000)
+	sm (ShotNextB&$FFFF),r0
+	iwt r0,#lo16(_RUXY3000)
+	ibt r8,#bank(_RUXY3000)
+	ljmp r8
+	nop
+;
+;	>>>   NEXT LINE OF THE STEP   <<<
+;
+_RSL2000:
+	iwt r0,#lo16(_RLUseLines)
+	sm (ShotPtr&$FFFF),r0
+_RSL2100:
+	lm r1,(ShotPtr&$FFFF)
+	to r2
+	ldw (r1)	; Line#
+	inc r1
+	inc r1
+	sm (ShotPtr&$FFFF),r1
+	inc r2	; End of the list?
+	bne _RSL2200
+	dec r2
+	iwt r15,#lo16(_RSL5000)	; Yes
+	nop
+_RSL2200:
+	sms (ULObjY1&$FFFF),r2	; Line#
+	ibt r6,#rllSize
+	from r2
+	lmult	; R4 = Line# * rllSize
+	lms r1,(EMLINES&$FFFF)
+	with r4
+	add r1	; R4 = LINE (level RAM $71)
+	%RAMB71(r1)
+	to r5
+	ldw (r4)	; Vertex1
+	inc r4
+	inc r4
+	to r7
+	ldw (r4)	; Vertex2
+	inc r4
+	inc r4
+	to r8
+	ldw (r4)	; Flags
+	inc r4
+	inc r4
+	inc r4
+	inc r4
+	to r9
+	ldw (r4)	; Face
+	%RAMB70(r1)
+	sms (ULCount&$FFFF),r8	; Flags
+	sms (ULCode&$FFFF),r9	; Face
+	ibt r0,#lo16(EMBSP+2)	; Bank of EM Data
+	assert (lo16(EMBSP+2))&$FFFF < $80 || (lo16(EMBSP+2))&$FFFF >= $FF80, "ibt: value does not fit a signed byte"
+	ldb (r0)
+	romb
+	lms r1,(EMVERTEXES&$FFFF)	; Base Address of Vertexes Table
+	from r5	; Vertex1: R5/R6
+	to r14
+	add r1
+	getb
+	inc r14
+	to r5
+	getbh
+	inc r14
+	getb
+	inc r14
+	to r6
+	getbh
+	from r7	; Vertex2: R7/R8
+	to r14
+	add r1
+	getb
+	inc r14
+	to r7
+	getbh
+	inc r14
+	getb
+	inc r14
+	to r8
+	getbh
+	lm r0,(ShotPX&$FFFF)	; Relative to the shooter
+	with r5
+	sub r0
+	with r7
+	sub r0
+	lm r0,(ShotPY&$FFFF)
+	with r6
+	sub r0
+	with r8
+	sub r0
+	move r1,r5	; In the shot's frame: A = Vertex1, B = Vertex2
+	move r2,r6
+	link #4
+	iwt r15,#lo16(_RSLRot)
+	nop
+	sms (ULObjX0&$FFFF),r3	; AlongA
+	sms (ULObjY0&$FFFF),r0	; AcrossA
+	move r1,r7
+	move r2,r8
+	link #4
+	iwt r15,#lo16(_RSLRot)	; R3 = AlongB, R0 = AcrossB
+	nop
+;
+;	>>>   DOES THE LINE CROSS THE SHOT?   <<<
+;
+	lms r1,(ULObjY0&$FFFF)	; AcrossA
+	moves r1,r1
+	bmi _RSL2400
+	nop
+	moves r0,r0	; A on the left: B on the right?
+	bpl _RSL2390	; No
+	nop
+	not
+	inc r0
+	bra _RSL2500
+	nop
+_RSL2390:
+	iwt r15,#lo16(_RSL2100)	; (next line)
+	nop
+_RSL2400:
+	moves r0,r0	; A on the right: B on the left?
+	bmi _RSL2390	; No
+	nop
+	with r1
+	not
+	inc r1
+;
+;	>>>   WHERE: T = AlongA + (AlongB-AlongA) * |AcrossA| / (|AcrossA|+|AcrossB|)   <<<
+;
+_RSL2500:
+	to r2	; R1/R2 = |AcrossA| / (|AcrossA|+|AcrossB|)
+	add r1
+	iwt r4,#$4000
+_RSL2550:
+	from r2	; (15 bits)
+	cmp r4
+	blt _RSL2600
+	nop
+	with r1
+	lsr
+	with r2
+	lsr
+	bra _RSL2550
+	nop
+_RSL2600:
+	sub r0	; R0 = R1/R2 (0.15)
+	ibt r12,#15
+	iwt r13,#lo16(_RSL2650)
+_RSL2650:
+	with r1
+	add r1
+	add r0
+	from r1
+	to r4
+	sub r2
+	bmi _RSL2660
+	nop
+	move r1,r4
+	inc r0
+_RSL2660:
+	loop
+	nop
+	move r6,r0
+	lms r1,(ULObjX0&$FFFF)	; AlongA
+	from r3
+	sub r1
+	fmult	; (AlongB-AlongA) * R1/R2 / 2
+	add r0
+	add r1	; T
+	bmi _RSL2390	; Behind the shooter
+	nop
+	lm r1,(ShotR&$FFFF)	; Beyond the range?
+	cmp r1
+	beq _RSL2700
+	nop
+	bge _RSL2390
+	nop
+_RSL2700:
+	sms (ULObjX1&$FFFF),r0	; T
+;
+;	>>>   DOES THE LINE STOP THE SHOT?   <<<
+;
+	lms r0,(ULCount&$FFFF)	; One-sided?
+	%and_i(rllfSolid)
+	bne _RSL3000	; Yes
+	nop
+	lms r0,(EMFACESB&$FFFF)	; Two-sided: the opening (FACES: the SECTORS bank)
+	romb
+	lms r0,(ULCode&$FFFF)
+	lms r1,(EMFACES&$FFFF)
+	to r14
+	add r1
+	getb	; SectorNear
+	inc r14
+	%umult_i(rlsdSize)
+	iwt r1,#lo16(_RLSectorData+rlsdFloorHeight)
+	to r1
+	add r1
+	to r4
+	ldw (r1)	; Floor
+	inc r1
+	inc r1
+	to r5
+	ldw (r1)	; Ceiling
+	getb	; SectorFar
+	%umult_i(rlsdSize)
+	iwt r1,#lo16(_RLSectorData+rlsdFloorHeight)
+	to r1
+	add r1
+	to r6
+	ldw (r1)
+	inc r1
+	inc r1
+	to r7
+	ldw (r1)
+	from r4	; Bottom = the higher floor
+	cmp r6
+	bge _RSL2800
+	nop
+	move r4,r6
+_RSL2800:
+	from r5	; Top = the lower ceiling
+	cmp r7
+	blt _RSL2850
+	nop
+	move r5,r7
+_RSL2850:
+	lm r0,(ShotZ&$FFFF)
+	cmp r4	; Below the bottom?
+	blt _RSL3000	; Yes, stopped
+	nop
+	cmp r5	; Above the top?
+	beq _RSL3100	; No
+	nop
+	blt _RSL3100	; No
+	nop
+_RSL3000:
+	lms r0,(ULObjX1&$FFFF)	; Stopped: the nearest wall so far?
+	lm r1,(ShotTB&$FFFF)
+	cmp r1
+	bge _RSL3100
+	nop
+	sm (ShotTB&$FFFF),r0
+;
+;	>>>   SHOOT LINE? (THE ONE THAT STOPS THE SHOT TOO, AS ON THE PC)   <<<
+;
+_RSL3100:
+	lms r0,(ULCount&$FFFF)
+	iwt r1,#rllfShoot
+	and r1
+	beq _RSL3200	; No
+	nop
+	lm r1,(ShotNC&$FFFF)
+	ibt r0,#MaxShotLines
+	cmp r1	; List full?
+	beq _RSL3200	; Yes
+	nop
+	from r1
+	to r2
+	add r1
+	with r2
+	add r2
+	iwt r0,#lo16(ShotCand)
+	with r2
+	add r0
+	lms r0,(ULObjX1&$FFFF)	; T
+	stw (r2)
+	inc r2
+	inc r2
+	lms r0,(ULObjY1&$FFFF)	; Line#
+	stw (r2)
+	inc r1
+	sm (ShotNC&$FFFF),r1
+_RSL3200:
+	iwt r15,#lo16(_RSL2100)	; Next line
+	nop
+;
+;	>>>   STEP DONE: THE WALL FOUND, OR THE RANGE ALL SEEN?   <<<
+;
+_RSL5000:
+	lm r1,(ShotE&$FFFF)
+	lm r0,(ShotTB&$FFFF)
+	cmp r1
+	beq _RSL6000
+	nop
+	blt _RSL6000
+	nop
+	lm r0,(ShotR&$FFFF)
+	cmp r1
+	beq _RSL6000
+	nop
+	sm (ShotS&$FFFF),r1
+	iwt r15,#lo16(_RSL1000)
+	nop
+;
+;	>>>   TRIGGER THE SHOOT LINES UP TO THE WALL   <<<
+;
+_RSL6000:
+	iwt r0,#lo16(ShotCand)
+	sm (ShotPtr&$FFFF),r0
+_RSL6100:
+	lm r0,(ShotNC&$FFFF)
+	dec r0
+	bmi _RSL9000
+	sbk
+	lm r1,(ShotPtr&$FFFF)
+	ldw (r1)	; T
+	inc r1
+	inc r1
+	to r2
+	ldw (r1)	; Line#
+	inc r1
+	inc r1
+	sm (ShotPtr&$FFFF),r1
+	lm r1,(ShotTB&$FFFF)	; Beyond the wall?
+	cmp r1
+	beq _RSL6200
+	nop
+	bge _RSL6100	; Yes
+	nop
+_RSL6200:
+	iwt r3,#lo16(_RLLineFlags)	; R3 = its LineFlags: used (once, or its switch still on)?
+	with r3
+	add r2
+	ldb (r3)
+	%and_i(rllfUsed)
+	bne _RSL6100	; Yes
+	nop
+	ibt r6,#rllSize	; As _RU2XY5000: ULLine, ULType, R4 = Type.B / Tag.B
+	from r2
+	lmult
+	lms r1,(EMLINES&$FFFF)
+	with r1
+	%add_i(rllType)
+	from r4
+	add r1
+	sms (ULLine&$FFFF),r0
+	%RAMB71(r1)
+	to r4
+	ldw (r0)
+	%sub_i((rllType-rllFlags))
+	ldw (r0)	; Flags
+	%RAMB70(r1)
+	sms (ULType&$FFFF),r4
+	iwt r1,#rllfShotSwitch	; A switch: its sound, else none
+	and r1
+	ibt r1,#0
+	bne _RSL6300
+	nop
+	inc r1
+_RSL6300:
+	sm (ShotQuiet&$FFFF),r1
+	iwt r0,#lo16(_RSLBack)	; (back here)
+	sms (ULReturnAddress&$FFFF),r0
+	ibt r8,#bank(_URDoorOpen)
+	from r4
+	lob
+	ibt r1,#46
+	cmp r1
+	bne _RSL6400
+	nop
+	iwt r0,#lo16(_URDoorOpen)	; 46: the door opens and stays open, the switch back after a while
+	ljmp r8
+	nop
+_RSL6400:
+	iwt r0,#lo16(_UFloorOnce)	; 24, 47: the floor rises, once
+	ljmp r8
+	nop
+_RSL9000:
+	sub r0
+	sm (ShotQuiet&$FFFF),r0
+	lm r3,(ShotSv3&$FFFF)
+	lm r4,(ShotSv4&$FFFF)
+	lm r5,(ShotSv5&$FFFF)
+	lm r13,(ShotSv13&$FFFF)
+	lm r0,(ShotRet&$FFFF)
+	ibt r8,#bank(_RLFG4000)
+	ljmp r8
+	nop
+;
+;	>>>   INTO THE SHOT'S FRAME   <<<
+;
+;	R1/R2 = dX/dY -> R3 = along, R0 = across (units); R1/R2/R4/R6 changed
+;
+_RSLRot:
+	with r1
+	add r1
+	with r2
+	add r2
+	lm r6,(ShotCos&$FFFF)
+	from r1
+	to r3
+	fmult	; dX * Cos
+	from r2
+	to r4
+	fmult	; dY * Cos
+	lm r6,(ShotSin&$FFFF)
+	from r2
+	fmult	; dY * Sin
+	with r3
+	add r0	; Along = dX*Cos + dY*Sin
+	from r1
+	fmult	; dX * Sin
+	sub r4	; Across = dX*Sin - dY*Cos
+	jmp r11
 	nop

@@ -648,6 +648,12 @@
   "pc": 33131,
   "file": 363
  },
+ "ENGINE_GSUDATA": {
+  "kind": "reloc",
+  "ram": false,
+  "code": false,
+  "home_file": 2031616
+ },
  "ENGINE": {
   "kind": "reloc",
   "ram": false,

@@ -63,6 +63,13 @@ behind these targets, and how to convert or restore single parts, are in
 * **Save games:** three slots in battery-backed RAM.
 * **As on the PC:** falling, Nightmare (respawning, fast monsters, double
   ammo), a start screen like the PC's start-up log, joypad plus mouse.
+* **Gibs** as on the PC: a zombieman, shotgun guy or imp (DOOM II, TNT,
+  Plutonia: also a chaingunner or Wolfenstein SS) killed by a hit that takes
+  its health below minus its full health bursts, with the PC's frames and
+  `DSSLOP`, and the hit pushes it away as on the PC (a kill without gibs and
+  a living monster stay put). Rockets, barrels, the BFG and the berserk fist
+  do it; bullets, shotgun pellets and the chainsaw do not (on the PC they are
+  hits of their own, each too small).
 * **Music** converted from each game's WAD.
 * **Faster** renderer (*Engine limits and speed*).
 
@@ -131,8 +138,10 @@ one starts that cheat over.
   | Boss brain, shooter | monsters appear at random spots; killing it ends the game | no cubes |
 
 * Walls, sprites, weapons, sounds, title, intermission picture and music from
-  the WAD; grates, bars and windows drawn see-through. TNT's three skies and
-  Plutonia's SKY2 are reworked pictures (`tools/skies/`).
+  the WAD; grates, bars and windows drawn see-through. The DOOM II monsters
+  have their own sight, pain and death sounds (4 kHz, at most 1.47 s; the
+  attacks keep the cartridge's sounds, the boss brain the Cyberdemon's). TNT's
+  three skies and Plutonia's SKY2 are reworked pictures (`tools/skies/`).
 * Maps left out, because each needs more than the engine allows:
 
   | Game | Left out | Why |

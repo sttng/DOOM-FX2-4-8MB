@@ -26,6 +26,10 @@ look-ahead peak limiter, limit()) and stored as BRR:
     the 65816 tells turbo sounds apart by their data address, rlsound.asm) and its effect
     record (the demon death's: 4000 Hz, so a slot holds 1.47 s), at the WAD's
     own level (NEWTURBO_GAIN 1.0: no boost).
+  * The DOOM II monsters' own sight, pain and death sounds (DOOM2SFX, when the
+    WAD has them): effect numbers $6A-$7C past the driver's table, turbo sounds
+    in BWave 30 like NEWTURBO's, written to RLDATA/MUSIC/D2SFX.INC for the
+    engine (src/include/d2sfx.inc).
   * The imp's "active" sound (DSBGACT, effects $1C/$36/$50) is never played
     either (the engine has no active sounds).  When the WAD has DSFLAMST and
     DSFLAME (DOOM II, TNT, Plutonia), its slot holds the arch-vile fire's
@@ -320,9 +324,28 @@ VILEFIRE_EFFECT = 0x1C
 # the player death's two quieter variants ($43, $5D) are never played (the engine plays $29):
 # they carry DSSLOP (a corpse the arch-vile raises: vileraise_eff in music.inc) when the WAD has
 # it, with $29's record at volumes $A0 and $50 (two distance steps), its sample slot (BWave 24)
-# and rate (6 kHz: the slot holds 0.98 s), at the WAD's own level
+# and rate (6 kHz: the slot holds 0.98 s), its peak at the cartridge sounds' 30146 (SLOP_GAIN;
+# also the gibs' sound, gibs.inc)
 SLOP = {0x43: 0xA0, 0x5D: 0x50}
 SLOP_TEMPLATE = 0x29
+SLOP_GAIN = 1.19
+# DOOM II monsters' own sounds (DOOM2SFX): effect numbers past the driver's table ($6A-$7F,
+# rlsound.inc TurboExtraFirst; the driver plays them with $2F's record, the 65816 sets the
+# volume step), each a turbo sound as NEWTURBO's (BWave 30, 4 kHz, up to the slot's 1.47 s,
+# a longer one fades out), at the level of the cartridge sound that stood in for it (its
+# rule's gain).  Written: RLDATA/MUSIC/D2SFX.INC (src/include/d2sfx.inc), only the sounds
+# the WAD has.  (effect#, WAD lump, rule name of the stand-in)
+DOOM2SFX = [
+    (0x6A, 'DSSSSIT', 'posit1'), (0x6B, 'DSSSDTH', 'podth3'),
+    (0x6C, 'DSKNTSIT', 'brssit'), (0x6D, 'DSKNTDTH', 'brsdth'),
+    (0x6E, 'DSBSPSIT', 'spisit'), (0x6F, 'DSBSPDTH', 'cacdth'),
+    (0x70, 'DSMANSIT', 'brssit'), (0x71, 'DSMNPAIN', 'dmpain'), (0x72, 'DSMANDTH', 'cacdth'),
+    (0x73, 'DSSKESIT', 'sgtsit'), (0x74, 'DSSKEDTH', 'bgdth1'),
+    (0x75, 'DSPESIT', 'cacsit'), (0x76, 'DSPEPAIN', 'dmpain'), (0x77, 'DSPEDTH', 'cacdth'),
+    (0x78, 'DSVILSIT', 'brssit'), (0x79, 'DSVIPAIN', 'dmpain'), (0x7A, 'DSVILDTH', 'brsdth'),
+    (0x7B, 'DSKEENPN', 'popain'), (0x7C, 'DSKEENDT', 'podth3'),
+]
+D2SFX_INC = 'D2SFX.INC'
 
 
 def vile_fire(W):
@@ -420,7 +443,7 @@ def convert(a):
             lump.lower()[2:], lump if lump in W else '(none)', hz(tr), len(b), e))
     if 'DSSLOP' in W:                           # (SLOP: a new chunk for both effects)
         tr = [r for r in rules if r['effect'] == SLOP_TEMPLATE][0]
-        b = brr.encode(make_pcm(dict(tr, lump='DSSLOP', offset=0, gain=NEWTURBO_GAIN), W, full=True))
+        b = brr.encode(make_pcm(dict(tr, lump='DSSLOP', offset=0, gain=SLOP_GAIN), W, full=True))
         assert len(b) + TURBO_HDR <= SLOT
         fake = 0x7F0000 + SLOP_TEMPLATE
         md.chunks.append((fake, 0)); md.data[fake] = bytes.fromhex(tr['header']) + b
@@ -432,9 +455,27 @@ def convert(a):
             assert md.turbo[e][0] == md.turbo[SLOP_TEMPLATE][0]
         print('%-9s %-9s %5.0f Hz  %4d bytes (effects $%02X, $%02X: the player death\'s quieter variants)' % (
             'slop', 'DSSLOP', tr['rate'], len(b), *sorted(SLOP)))
+    # DOOM II monsters' own sounds (DOOM2SFX): new chunks, turbo table entries past $69
+    md.turbo += [[0, 0, 0] for _ in range(128 - len(md.turbo))]
+    tr = [r for r in rules if r['effect'] == NEWTURBO_TEMPLATE][0]
+    inc = []
+    for e, lump, like in DOOM2SFX:
+        if lump not in W:
+            continue
+        t = dict(tr, lump=lump, offset=0, gain=gains[like], rate=hz(tr))
+        b = brr.encode(make_pcm(t, W, full=True))
+        assert len(b) + TURBO_HDR <= SLOT
+        tmap[e] = md.new_chunk(bytes.fromhex(tr['header']) + b)
+        md.turbo[e] = [NEWTURBO_BWAVE, 0, 0]
+        inc.append('\t!D2SFX_%s = $%02X' % (lump[2:], e))
+        print('%-9s %-9s %5.0f Hz  %4d bytes (DOOM II monster sound, effect $%02X)' % (
+            lump.lower()[2:], lump, hz(tr), len(b), e))
     md.data[md.chunks[rc][0]] = bytes(res_chunk)
     out = os.path.join(data, MUSIC)
     n = md.save(out, turbo_map=tmap)
+    open(os.path.join(out, D2SFX_INC), 'w').write(
+        ';\n;\t(tools/wad2soundfx.py) the DOOM II monster sounds the WAD has: their effect numbers\n'
+        ';\t(src/include/d2sfx.inc)\n;\n' + ''.join(l + '\n' for l in inc))
     print('sound effects from the WAD -> %s (MUSIC_C %d bytes)' % (out, n))
 
 

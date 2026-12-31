@@ -55,7 +55,8 @@ make wadsfx    WAD=DOOM.WAD [FULL=1]                            # make fx3sfx
   the 20 wall/sprite banks. The converted art is closer to the PC than the
   cartridge's in less space. The engine has 232 sprites (the FX3 cartridge
   206: no multiplayer frames), not the 229 of the source's `ImageList` (three
-  barrel-explosion frames were missing).
+  barrel-explosion frames were missing), and the gib frames after them
+  (`GIBS_PAGE0`, `IMAGES/GIBS.INC`).
 * **Title, menus, fonts** (`wad2art.py`): `TITLEPIC`, the menus in DOOM's
   menu lettering (scaled to the cartridge's line height) and the menu skull
   (the in-game message font stays the cartridge's). `--intermission` adds the WIMAP pictures, `--textfont` the
@@ -78,23 +79,31 @@ make wadsfx    WAD=DOOM.WAD [FULL=1]                            # make fx3sfx
   levelled as the cartridge did, stored as BRR (`brr.py`). A look-ahead
   limiter keeps them below full scale (the matched gain would clip most WAD
   sounds). `--drop-missing` silences sounds the WAD lacks. 7 samples are
-  resident in sound RAM, 27 (and the three chainsaw sounds below) are
-  streamed into the APU blast buffer. The
-  demon death sample was never played (demons die with the imp's sound):
-  its slot holds DOOM II's super shotgun (`DSDSHTGN`, whole, 4 kHz). The
-  chainsaw has the WAD's start-up (`DSSAWUP`), cutting (`DSSAWFUL`) and hit
-  (`DSSAWHIT`) sounds as streamed effects (4 kHz, at most 1.47 s: the
-  cutting sound fades out, the others play whole; at the WAD's own level,
-  not boosted), the start-up and hit ones in the two other demon death
-  effect numbers. The imp's "active" sound (`DSBGACT`) was never played
-  either (the engine has no active sounds): in DOOM II, TNT and Plutonia
-  its slot holds the arch-vile fire's sound, `DSFLAMST` and `DSFLAME` timed
-  as on the PC (the start, after 8 tics the crackle, after 28 more the
-  crackle again; 1.47 s at 4 kHz, at the WAD's level). The player death's
-  two quieter variants (the player dies at full volume) carry `DSSLOP`, a
-  corpse the arch-vile raises (6 kHz, 0.98 s). A streamed sound already in
-  a slot is replayed from there (the slot keeps the sample's start
-  address).
+  resident in sound RAM, 27 (and the three chainsaw sounds below) are streamed
+  into the APU blast buffer. The demon death sample was never played (demons
+  die with the imp's sound): its slot holds DOOM II's super shotgun
+  (`DSDSHTGN`, whole, 4 kHz). The chainsaw has the WAD's start-up (`DSSAWUP`),
+  cutting (`DSSAWFUL`) and hit (`DSSAWHIT`) sounds as streamed effects (4 kHz,
+  at most 1.47 s: the cutting sound fades out, the others play whole; at the
+  WAD's own level, not boosted), the start-up and hit ones in the two other
+  demon death effect numbers. The imp's "active" sound (`DSBGACT`) was never
+  played either (the engine has no active sounds): in DOOM II, TNT and
+  Plutonia its slot holds the arch-vile fire's sound, `DSFLAMST` and `DSFLAME`
+  timed as on the PC (the start, after 8 tics the crackle, after 28 more the
+  crackle again; 1.47 s at 4 kHz, at the WAD's level). The player death's two
+  quieter variants (the player dies at full volume) carry `DSSLOP`, a corpse
+  the arch-vile raises, and the gibs' (6 kHz, 0.98 s, its peak at the
+  cartridge sounds' level). A streamed sound already in a slot is replayed
+  from there (the slot keeps the sample's start address). The DOOM II
+  monsters' own sight, pain and death sounds (`DOOM2SFX`, 19 when the WAD has
+  them) take effect numbers past the driver's table (`$6A`-`$7C`,
+  `rlsound.inc` `TurboExtraFirst`): turbo sounds in the super shotgun's sample
+  number at 4 kHz (at most 1.47 s, a longer one fades out), at the level of
+  the cartridge sound that stood in for them (`src/include/d2sfx.inc`; a sound
+  the WAD lacks keeps its stand-in). The 65816 starts them with `$2F`'s record
+  and gives the two far distance steps a quarter and half the volume, as the
+  cartridge's quieter records (`_RIUSSExtra`). A slot of a shared sample
+  number gets its sample address set again before a replay (`_RIUSQ7500`).
 * **Music** (`tools/music/`, `make wadmusic`): `wad2music.py` converts the
   WAD's MUS scores into song modules for the SPC700 driver (*Song format*),
   played with the cartridge's instruments and arranged by the rules of the
@@ -271,6 +280,35 @@ weapon picture needs a VBlank of its own when it does not fit after a third).
   bottom IRQ when fewer than 3 lines are left before it (`GSUStartLines`;
   not between the strips of an upload, which ends before the top IRQ, and
   not before a bottom IRQ in the menus, which does not start the FX).
+* **Gibs** (`gibs.inc`, `!RLGIBS`: the data set has the frames): a kill whose
+  hit takes the health below minus the full health (`rlmodHealth`, the PC's
+  `P_KillMobj`) leaves the health at -1 instead of 0 (`rlmobjects3.asm`
+  `_RLDO2000`; dead either way). The damage states of the monsters that have
+  gibs start with `_RLMSEnemyGib` and their xdeath animation: health -1 plays
+  it with `DSSLOP` (`sxSlop`: the arch-vile's raise sound, its loud record
+  from volume `$80` on; `GibSound` in `objdata2.asm`), no longer solid nor a
+  target (the PC's `A_Fall`), otherwise the state goes on to
+  `_RLMSEnemyDamage`. The push, as the PC's thrust for a mass of 100 (every
+  monster that gibs): the hit's source (`PushX`/`PushY`, set by the radius
+  damage, the projectile hit and the hitscan hit) and its damage go into the
+  gib (`rloTObj`/`rloTDistance`, `rloVX`); its state `mosGIB_SLIDE`
+  (`_RLMSGibSlide`) queues it as an enemy move, where `_RLEMGib`
+  (`rlenemies4.asm`) first turns them into a momentum (damage/8 units a tic,
+  at most 16, away from the source: `_RLGetAngle`, `SinTable`/`CosTable`),
+  then each frame moves it by momentum × tics (at most 7) against walls and
+  with gravity (`_RLMoveXY5`, `_RLMoveObject`) and applies the friction
+  (0.90625 a tic: `GibFriction` by VBlanks); it stops below 1/16 unit a tic or
+  at a wall. Its animation holds its last frame meanwhile (`_RLMAGibWait`)
+  before the death routine takes it out of the process list. A hitscan hit
+  (`rlweapons3.asm` `_RLFG7000`) sets `NoGib` for its damage unless it is the
+  berserk fist's: the shotgun's one roll of 32–128 stands for 7 pellets the PC
+  deals one by one, each far below the threshold. The images: page 0 entries
+  232–253 (zombieman 7, shotgun guy 7, imp 8; the zombieman's and imp's last
+  frames are the cartridge's bloody-mess images), page 1 the chaingunner's 6
+  and the SS's 9. The sound effect records (`rlsound3.asm`), the movement
+  velocity tables (`rlenemies7.asm`) and the weapon tables (`rlweapons2.asm`
+  `WeaponsData` on) are in a section of their own (`ENGINE_GSUDATA`), out of
+  FX code bank 0, which had no room left.
 * **Time step:** `FPSCount` (VBlanks since the last frame) is at most
   `FPSCountMax` (39), the end of the FX's speed table (`rlmisc.asm`
   `_RLSpeedFPSRatios`); the VBlank count stops at 255 instead of going
@@ -478,7 +516,8 @@ doom.asm            master file: mapper, settings, module list
 src/macros.inc      asar replacements for xa/xl features, project macros
 src/layout.inc      section placement (generated)
 build/gen/          generated by tools/build.sh: MUSIC_D.C (the music driver, packed: music/drvasm.py)
-src/include/        the original headers + levels.inc, savegame.inc, rumble.inc
+src/include/        the original headers + levels.inc, savegame.inc, rumble.inc, d2sfx.inc,
+                    gibs.inc
 src/spc700/         the sound CPU: driver.asm, the cartridge's music driver as source
                     with this port's changes
 src/engine/         the original modules + savegame.asm, cheats.asm, rumble.asm, order.asm;

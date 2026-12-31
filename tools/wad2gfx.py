@@ -16,7 +16,9 @@ tool does the same from the WAD:
            format 1).  If the strips do not fit the 20 wall/sprite banks
            (more with --bank-1f / --extra-banks), wall columns are shown as
            the most similar column of the same wall, least error per byte
-           first.  Options:
+           first.  The gib frames (GIBS_PAGE0, image page 0 entries 232+)
+           come along when the WAD has them (RLDATA/IMAGES/GIBS.INC).
+           Options:
              --masked         also the see-through middle textures of
                               two-sided lines (IMAGES/MASKED.TBL, MASKED.JSON
                               for wad2rl.py); --masked-opaque adds those
@@ -135,6 +137,16 @@ DOOM2_PAGE1 = [
     ('inKeenDie', ['KEENB0', 'KEENE0', 'KEENH0', 'KEENL0']),
     ('inBossBrain', ['BBRNA0', 'BBRNB0']),
     ('inSuperShotGunItem', ['SGN2A0']),
+    ('inChainGunnerXDie', ['CPOSO0', 'CPOSP0', 'CPOSQ0', 'CPOSR0', 'CPOSS0', 'CPOST0']),
+    ('inWolfSSXDie', ['SSWVN0', 'SSWVO0', 'SSWVP0', 'SSWVQ0', 'SSWVR0', 'SSWVS0', 'SSWVT0', 'SSWVU0', 'SSWVV0']),
+]
+# Gibs (the PC's xdeath frames, 1:1): image page 0 entries 232+ (rlimages.inc tags after
+# inPlasma), the same form as DOOM2_PAGE1.  Every IWAD has them; convert writes
+# RLDATA/IMAGES/GIBS.INC (!RLGIBS = 1) when it adds them.
+GIBS_PAGE0 = [
+    ('inSoldierXDie', ['POSSO0', 'POSSP0', 'POSSQ0', 'POSSR0', 'POSSS0', 'POSST0', '=POSSU0']),
+    ('inSergeantXDie', ['SPOSO0', 'SPOSP0', 'SPOSQ0', 'SPOSR0', 'SPOSS0', 'SPOST0', 'SPOSU0']),
+    ('inTrooperXDie', ['TROON0', 'TROOO0', 'TROOP0', 'TROOQ0', 'TROOR0', 'TROOS0', 'TROOT0', '=TROOU0']),
 ]
 MARGIN = 6000                                                        # pack: slack for bank ends (strips do not cross banks)
 
@@ -498,23 +510,30 @@ def build(a, rec, keep):
         images.append(Art(r['name'], np.where(sp.a >= 0, pals[np.where(sp.a >= 0, sp.a, 0)], -1)))
         isrc.append('wad')
     slots = list(range(len(images)))                # IMAGES.TBL entry -> image
-    if getattr(a, 'doom2_monsters', False):          # image page 1 (rlimages.inc)
-        names = {r['name']: k for k, r in enumerate(rec['images'])}
-        slots += [0] * (256 - len(slots))
-        for tag, frames in DOOM2_PAGE1:
+    names = {r['name']: k for k, r in enumerate(rec['images'])}
+
+    def add_frames(table, need):
+        for tag, frames in table:
             for f in frames:
                 if isinstance(f, str) and f.startswith('='):
                     slots.append(names[f[1:]]); continue
                 nm, sc = (f, 1.0) if isinstance(f, str) else f
                 sp = wa.sprite(nm)[0]
                 if sp is None:
-                    sys.exit('%s: not in the WAD (--doom2-monsters needs DOOM2.WAD)' % nm)
+                    sys.exit('%s: not in the WAD (%s)' % (nm, need))
                 if sc != 1.0:
                     w, h = max(1, round(sp.w * sc)), max(1, round(sp.h * sc))
                     sp = resample(sp, w, h, sp.w / w, sp.h / h, wrap=False)
                 slots.append(len(images))
                 images.append(Art(nm, np.where(sp.a >= 0, pals[np.where(sp.a >= 0, sp.a, 0)], -1)))
                 isrc.append('wad')
+    a.gibs = all(wa.sprite(f)[0] is not None for _, fr in GIBS_PAGE0 for f in fr if not f.startswith('='))
+    if a.gibs:                                       # gibs: image page 0 entries 232+
+        add_frames(GIBS_PAGE0, 'gibs')
+        assert len(slots) <= 256, len(slots)
+    if getattr(a, 'doom2_monsters', False):          # image page 1 (rlimages.inc)
+        slots += [0] * (256 - len(slots))
+        add_frames(DOOM2_PAGE1, '--doom2-monsters needs DOOM2.WAD')
         assert len(slots) <= 512, len(slots)
     a.image_slots = slots
     a._pals = pals
@@ -1201,6 +1220,13 @@ def write_masked(rl, mtbl):
 
 
 def write_images1(a):
+    gi = os.path.join(a.data, 'RLDATA', 'IMAGES', 'GIBS.INC')
+    if getattr(a, 'gibs', False):
+        with open(gi, 'w') as f:
+            f.write(';\n;\tGibs: image page 0 entries 232+ (tools/wad2gfx.py GIBS_PAGE0; rlimages.inc)\n;\n')
+            f.write('\t!RLGIBS = 1\n')
+    elif os.path.exists(gi):
+        os.remove(gi)
     inc = os.path.join(a.data, 'RLDATA', 'IMAGES', 'IMAGES1.INC')
     if a.doom2_monsters:
         with open(inc, 'w') as f:

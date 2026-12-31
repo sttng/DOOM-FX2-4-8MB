@@ -16,6 +16,8 @@ includeonce
 ;
 ;	* * * * * * *       IMAGE NUMBER TAGS       * * * * * * *
 ;
+	incsrc "src/include/gibs.inc"
+
 	!in #= 0	; IMAGE# 0
 ;
 ;	>>>   PLAYER   <<<
@@ -163,6 +165,14 @@ includeonce
 	%inMAC(inFireBall7, 5)
 	%inMAC(inMissile, 4)
 	%inMAC(inPlasma, 5)
+;
+;	>>>   GIBS (THIS PORT: gibs.inc, tools/wad2gfx.py GIBS_PAGE0)   <<<
+;
+	if !RLGIBS != 0
+	%inMAC(inSoldierXDie, 7)
+	%inMAC(inSergeantXDie, 7)
+	%inMAC(inTrooperXDie, 8)
+	endif
 ;
 	inMax = !in	; MAXIMUM IMAGE NUMBER (page 0)
 ;

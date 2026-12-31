@@ -13,6 +13,14 @@ includeonce
 ;
 	MaxRLRSounds = 16	; Maximum RegularSound Effects
 	MaxRLTSounds = 4	; Maximum TurboSound Effects
+;	(this port) Effect numbers from TurboExtraFirst are the 65816's alone (the
+;	DOOM II monster sounds, d2sfx.inc): turbo sounds the driver plays with
+;	TurboExtraEffect's record.  TurboSharedBWave: the BWave (sample number)
+;	they, the super shotgun and the chainsaw sounds share
+;	(tools/wad2soundfx.py NEWTURBO_BWAVE).
+	TurboExtraFirst = $6A	; (the driver's effect table: $00-$69)
+	TurboExtraEffect = $2F	; 4 kHz, BWave 30, volume $A0
+	TurboSharedBWave = 30
 
 
 ;

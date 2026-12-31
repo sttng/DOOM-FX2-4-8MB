@@ -97,6 +97,7 @@ _RLP2000:
 ;	to	r0
 	ldw (r0)
 	endif
+	ibt r5,#0	; (this port) R5 = 1: in the air (no moving, turning yes)
 	with r1	; FloorHeight >= ObjectZ?
 	sub r0	; @CMP@
 	bge _RLP2100	; Yes
@@ -104,7 +105,9 @@ _RLP2000:
 ;
 ;	>>>   PLAYER IS FALLING   <<<
 ;
-	iwt r15,#lo16(_RLP5000)	; Yes!  Don't allow movement
+;	(this port) As on the PC: no walking or strafing in the air, but turning
+	inc r5
+	iwt r15,#lo16(_RLP3000)
 	nop
 ;
 ;	>>>   STRAFE LEFT/RIGHT   <<<
@@ -298,6 +301,9 @@ _RLP4000:
 ;
 ;	>>>   MOVE FORWARDS/BACKWARDS   <<<
 ;
+	moves r5,r5	; (this port) In the air?
+	bne _RLP5000	; Yes, no moving
+	nop
 	lms r6,(PlayerMouseY+RLGSUSNESXVarsO&$FFFF)
 	moves r6,r6
 	beq _RLP5000

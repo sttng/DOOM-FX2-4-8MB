@@ -417,7 +417,7 @@ _RLEM9700:
 ;
 ;	As the PC's P_DamageMobj thrust and P_XYMovement for a mass of 100 (every
 ;	monster that gibs).  First (rloVY $8000, rlmobjects3.asm _RLDO2000): the
-;	momentum, damage/8 units a tic (at most 16) away from where the hit came
+;	momentum, damage/8 units a tic (at most 11) away from where the hit came
 ;	from, into rloTObj/rloTDistance (8.8 units per tic).  Each cycle
 ;	(rlmobjects.asm _RLMSGibSlide): a move by momentum * tics this frame
 ;	(FPSRatio*7/4), against walls as an enemy (_RLMoveXY5, gravity with it);
@@ -480,12 +480,12 @@ _RLEMGib:
 ;	from	r0
 	to r3
 	and r1
-	ibt r0,#rloVX	; R6 = Damage (at most 128) * 64
+	ibt r0,#rloVX	; R6 = Damage (at most 88) * 64
 ;	with	r0
 	add !rObj
 ;	to	r0
 	ldw (r0)
-	iwt r1,#128
+	iwt r1,#88
 ;	from	r0				; @CMP@
 	cmp r1
 	blt _RLEMGib1

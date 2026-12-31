@@ -310,6 +310,7 @@ _RLCF1600:
 ;
 ;	>>>   PLAYER RLOBJECT?   <<<
 ;
+	inc r4	; Next Object
 	from !rObj	; Get Object's Type
 ;	to	r0
 	%add_i(rloType)
@@ -317,11 +318,36 @@ _RLCF1600:
 	ldb (r0)
 ;	with	r0				; Player Object?
 	lob
-	beq _RLCF1600	; YES!  DON'T ADJUST!
-	inc r4	; Next Object
+	bne _RLCF1650	; No
+	nop
+;
+;	(this port) The player rides a lowering floor or lift down when he stands
+;	at its old height, as the PC's P_ThingHeightClip (the original engine
+;	skipped him, and he fell behind it every few frames).  Only then: he is
+;	in the list also when just near the sector, and on a higher floor beside
+;	it the next move puts him back on that (Z2), before the frame is drawn.
+;
+	from r3	; New FloorHeight < OLD?
+;	to	r0
+	sub r6	; @CMP@
+	bge _RLCF1600	; No
+	nop
+	from !rObj	; R0 = PLAYER Z
+;	to	r0
+	%add_i(rloZ)
+;	to	r0
+	ldw (r0)
+;	with	r0				; PlayerZ = OLD FloorHeight?
+	sub r6
+	inc r0
+	bne _RLCF1600	; No
+	nop
+	bra _RLCF1700	; Yes, Move Player to Floor
+	nop
 ;
 ;	>>>   GET RLOBJECT'S Z   <<<
 ;
+_RLCF1650:
 	from !rObj	; R0 = OBJECT Z
 ;	to	r0
 	%add_i(rloZ)

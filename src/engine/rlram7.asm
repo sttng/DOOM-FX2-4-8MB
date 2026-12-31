@@ -588,6 +588,8 @@ RAM7C1End:
 
 	%section(RAM7C2)
 RAM7C2Start:
+PelletTargets:	; (this port) A shotgun shot's targets (rlweapons3.asm _RLFirePellets): the use lines' list, free once the shot's lines are done
+	assert MaxPelletTargets*pltSize <= (MaxRLUseLines+1)*2, "PelletTargets: more than the use lines' list"
 _RLUseLines:	%ds(((MaxRLUseLines+1))*2)	; Maximum Use Lines
 RAM7C2End:
 
@@ -606,6 +608,28 @@ PVSRowBuf:	%ds(32)	; (this port) Visibility row of the player's sector, copied f
 NoGib:	%ds(1*2)	; (this port) 1 while a hit that cannot gib is dealt (rlweapons3.asm, gibs.inc)
 PushX:	%ds(1*2)	; (this port) Where the hit being dealt comes from, for a gib's push (gibs.inc)
 PushY:	%ds(1*2)
+ShotNext:	%ds(1*2)	; (this port) After the line list: _RLUseXY2, or the shot's check (rluse2.asm _RLShootLines)
+ShotNextB:	%ds(1*2)	;  its bank
+ShotQuiet:	%ds(1*2)	; (this port) 1: the shoot line is no switch (no switch sound)
+ShotSv3:	%ds(1*2)	; (this port) _RLShootLines: the weapon's R3, R4, R5, R13, return
+ShotSv4:	%ds(1*2)
+ShotSv5:	%ds(1*2)
+ShotSv13:	%ds(1*2)
+ShotRet:	%ds(1*2)
+ShotPX:	%ds(1*2)	; (this port) The shooter's X, Y, the shot's height, direction (cos, sin)
+ShotPY:	%ds(1*2)
+ShotZ:	%ds(1*2)
+ShotCos:	%ds(1*2)
+ShotSin:	%ds(1*2)
+ShotR:	%ds(1*2)	; (this port) Range, nearest wall, step start/end, along the shot
+ShotTB:	%ds(1*2)
+ShotS:	%ds(1*2)
+ShotE:	%ds(1*2)
+ShotPtr:	%ds(1*2)
+ShotNC:	%ds(1*2)	; (this port) Shoot lines crossed: distance, line#
+ShotCand:	%ds(MaxShotLines*4)
+PelPtr:	%ds(1*2)	; (this port) Shotgun pellets: the next target to damage, the end of the targets (rlweapons3.asm _RLFirePellets)
+PelEnd:	%ds(1*2)
 RAM7C4End:
 	assert RAM7C4End-RAM7C4Start <= ((20-RLViewCharY)*64), "RAM7C4 overflows its screen buffer hole"
 
